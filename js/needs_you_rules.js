@@ -56,11 +56,18 @@
     return m ? m[2].replace(/_+/g, " ") + " (" + m[1].replace(/_+/g, " ") + ")" : tool;
   }
 
+  // Still put off: the same state, or no request beyond those that waited then.
+  function putOff(old, key) {
+    if (old === key) return true;
+    if (old.indexOf("ask:") !== 0 || key.indexOf("ask:") !== 0) return false;
+    var known = old.slice(4).split(",");
+    return key.slice(4).split(",").every(function (id) { return known.indexOf(id) >= 0; });
+  }
   // marks: { since, read, seen, later: { until, key } } for this session; asked: requestId -> time it was first seen.
   function itemOf(rec, marks, asked, now) {
     if (!rec || rec.archived) return null;
-    var kind = "", key = "", at = rec.edge, first = rec.pending[0], newest = rec.pending[rec.pending.length - 1];
-    if (first) { kind = first.kind; key = "ask:" + newest.requestId; at = asked[first.requestId] || rec.edge; }
+    var kind = "", key = "", at = rec.edge, first = rec.pending[0];
+    if (first) { kind = first.kind; key = "ask:" + rec.pending.map(function (p) { return p.requestId; }).join(","); at = asked[first.requestId] || rec.edge; }
     else if (rec.prompt) { kind = "app"; key = "app:" + rec.edge; }
     else if (rec.running || !rec.started) return null;
     else {
@@ -71,7 +78,7 @@
       if (at <= Math.max(marks.since || 0, marks.read || 0)) return null;
       if (kind === "finished" && (rec.auto || at <= (marks.seen || 0))) return null;
     }
-    var later = marks.later && marks.later.until > now && marks.later.key === key ? marks.later.until : 0;
+    var later = marks.later && marks.later.until > now && putOff(marks.later.key, key) ? marks.later.until : 0;
     return {
       id: rec.id, kind: kind, section: WAITING.indexOf(kind) >= 0 ? "waiting" : kind, key: key, at: at, later: later,
       title: label(rec.title) || "Untitled session", project: label(rec.project), remote: rec.remote, count: rec.pending.length,
@@ -131,9 +138,9 @@
     }
     var shown = fieldsOf(e.input);
     out.fields = shown.fields;
-    out.cut = shown.cut || String(e.decisionReason || "").length > 1000 || String(e.blockedPath || "").length > 4096;
+    out.cut = shown.cut || String(e.decisionReason || "").length > 1000 || String(e.blockedPath || "").length > 4096 || String(e.title || "").length > 300;
     out.reason = prose(text(e.decisionReason, 1000));
-    out.title = label(text(e.title, 300));
+    out.title = prose(text(e.title, 300));
     if (typeof e.blockedPath === "string" && e.blockedPath) out.fields.push({ name: "blocked path", text: exact(e.blockedPath.slice(0, 4096)) });
     out.canDeny = !remote;
     out.canAnswer = !remote && !out.cut && allowRule(e, cardOnly);

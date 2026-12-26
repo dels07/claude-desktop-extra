@@ -123,14 +123,21 @@
   }
   function field(name, text) { var f = el("div", "field"); f.appendChild(el("span", "", name)); var p = el("pre", "", text);
     p.tabIndex = 0; p.setAttribute("aria-label", name);
-    p.addEventListener("scroll", function () { if (p.scrollTop + p.clientHeight >= p.scrollHeight - 4) { p.setAttribute("data-read", ""); guard($("ask")); } });
+    p.addEventListener("scroll", function () { guard($("ask")); });
     f.appendChild(p); return f;
   }
-  // A box that scrolls can hide the end of a command, so Allow waits until its end was on screen.
-  function unread() { return Array.prototype.some.call(document.querySelectorAll("#ask .field pre:not([data-read])"), function (p) { return p.scrollHeight > p.clientHeight + 1; }); }
+  // A box or the card can scroll and hide a part of the request, so Allow waits until the end of every field was on screen.
+  function unread() {
+    var f = $("foot").getBoundingClientRect(), left = document.querySelectorAll("#ask .field pre:not([data-read])");
+    return Array.prototype.filter.call(left, function (p) {
+      var b = p.getBoundingClientRect().bottom, seen = p.scrollTop + p.clientHeight >= p.scrollHeight - 4 && b >= f.top && b <= f.bottom + 4;
+      if (seen) p.setAttribute("data-read", "");
+      return !seen;
+    }).length > 0;
+  }
   function guard(box) {
     var bs = box.querySelectorAll("button[data-answer]"), hint = box.querySelector("[data-unread]");
-    function set() { var early = Date.now() - askAt < GUARD_MS, more = !!hint && unread(); if (hint) hint.hidden = !more; Array.prototype.forEach.call(bs, function (b) { b.disabled = busy || early || (more && b.hasAttribute("data-allow")); }); return early; }
+    function set() { var early = Date.now() - askAt < GUARD_MS, more = !!hint && (early || unread()); if (hint) hint.hidden = early || !more; Array.prototype.forEach.call(bs, function (b) { b.disabled = busy || early || (more && b.hasAttribute("data-allow")); }); return early; }
     if (set()) setTimeout(set, GUARD_MS - (Date.now() - askAt) + 10);
   }
   function answerButton(label, fn, primary) { var b = button(label, function () { if (!busy && Date.now() - askAt >= GUARD_MS) fn(); }, primary); b.setAttribute("data-answer", ""); return b; }
@@ -170,7 +177,7 @@
     }
     askReq = now;
     if (id === askId && box.firstChild && box.getAttribute("data-shape") === shape(d)) { waits(box, d); guard(box); return; }
-    if (id !== askId) askAt = Date.now();
+    if (id !== askId) { askAt = Date.now(); $("foot").scrollTop = 0; }
     askId = id;
     box.setAttribute("data-shape", shape(d));
     box.textContent = "";
@@ -223,6 +230,8 @@
     var n = box.querySelector("[data-more]");
     if (n) { n.hidden = !d.more; n.textContent = !d.more ? "" : d.more === 1 ? "1 more request waits after this one." : d.more + " more requests wait after this one."; }
   }
+  $("foot").addEventListener("scroll", function () { guard($("ask")); });
+  window.addEventListener("resize", function () { guard($("ask")); });
   function shape(d) { return JSON.stringify([d.ask, d.canResume, d.error, d.item && d.item.kind]); }
   function renderHead(d) {
     var box = $("head"), where = el("div", "where"), it = d.item;
@@ -256,6 +265,7 @@
     busy = true; guard($("ask")); $("send").disabled = true; say("Sending");
     return call(fn).then(function (r) {
       busy = false; $("send").disabled = false; guard($("ask"));
+      if (!r.ok && !r.unconfirmed && mine === requestId) mine = "";
       if (id !== selected) return r.ok;
       say(r.ok ? (r.queued ? "Sent. Claude reads it after the current step." : done) : r.error || "It did not work.", r.ok ? "ok" : "bad");
       refresh();

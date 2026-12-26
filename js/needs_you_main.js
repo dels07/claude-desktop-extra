@@ -47,10 +47,11 @@
 
   var answers = globalThis.__cdbNeedsYouAnswerFactory({ getManager: host.codeSessions, rules: rules, log: log, isRemote: function (id) { var r = records.get(id); return !r || r.remote; } });
 
+  var RANK = { waiting: 0, stopped: 1, finished: 2 };
   function items() {
     var now = Date.now(), out = [];
     records.forEach(function (r) { var it = rules.itemOf(r, store.marks(r.id), asked, now); if (it) out.push(it); });
-    return out.sort(function (a, b) { return (a.section === "finished" ? b.at - a.at : a.at - b.at) || (a.id < b.id ? -1 : 1); });
+    return out.sort(function (a, b) { return RANK[a.section] - RANK[b.section] || (a.section === "finished" ? b.at - a.at : a.at - b.at) || (a.id < b.id ? -1 : 1); });
   }
   function changed() { if (running && !pushTimer) pushTimer = setTimeout(push, PUSH_MS); }
   function push() {
@@ -237,7 +238,9 @@
   function screenHeld() {
     try { var l = globalThis.__cdbCuLock; return l !== undefined && l.currentHolder !== undefined && l.currentHolder !== null; } catch (e) { return true; }
   }
-  var HELD = { ok: false, error: "Computer Use controls the screen. Nothing was sent, try again when it has finished." };
+  var HELD = { ok: false, error: "Computer Use controls the screen. Nothing was sent. Open the session to answer there, or wait until it has finished." };
+  // claude.ai opens and places this page: a click right after that may have been meant for what was there before.
+  var MOVED = { ok: false, error: "The page has just moved. Nothing was sent, press the button again." };
   var PAGE = {
     "cdb-needs-you:list": function () { start(false); return readAll().then(function () { var l = items(); lastList = JSON.stringify(l); return { ok: true, items: l }; }); },
     "cdb-needs-you:select": function (ev, a) {
@@ -248,19 +251,18 @@
       return detail(id).then(function (d) { if (id === selected) lastDetail = JSON.stringify(d); return d; });
     },
     "cdb-needs-you:answer": function (ev, a) {
-      // claude.ai opens and places this page: a click right after that may have been meant for what was there before.
-      if (view.steadyFor() < STEADY_MS) return { ok: false, error: "The page has just moved. Nothing was sent, press the button again." };
+      if (view.steadyFor() < STEADY_MS) return MOVED;
       if (isObj(a) && a.choice !== "deny" && screenHeld()) return HELD;
       return idOf(a) ? answers.answer(a) : bad("session");
     },
     "cdb-needs-you:reply": function (ev, a) { return screenHeld() ? HELD : idOf(a) ? answers.send(a.id, a.text) : bad("session"); },
-    "cdb-needs-you:resume": function (ev, a) { return screenHeld() ? HELD : idOf(a) && records.get(a.id).error ? answers.resume(a.id) : bad("session"); },
+    "cdb-needs-you:resume": function (ev, a) { return view.steadyFor() < STEADY_MS ? MOVED : screenHeld() ? HELD : idOf(a) && records.get(a.id).error ? answers.resume(a.id) : bad("session"); },
     "cdb-needs-you:later": function (ev, a) { return mark(a, function (id, it) { store.later(id, a.off === true ? "" : it.key, Date.now()); }); },
     "cdb-needs-you:read": function (ev, a) {
       return mark(a, function (id, it) {
         if (["reply", "stopped", "finished"].indexOf(it.kind) < 0) return { ok: false, error: "A pending request cannot be marked as read." };
         if (it.key !== a.key) return { ok: false, error: "This session has changed." };
-        store.read(id, it.at);
+        store.read(id, it.at, Date.now());
       });
     },
     "cdb-needs-you:open-session": function (ev, a) {

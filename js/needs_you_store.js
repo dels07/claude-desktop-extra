@@ -87,7 +87,7 @@
       },
       marks: function (id) { var s = load(), e = s.sessions[id]; return { since: s.since, seen: e ? e.seen : 0, read: e ? e.read : 0, later: e ? e.later : null }; },
       see: function (id, now) { entry(id).seen = now; save(); },
-      read: function (id, at) { entry(id).read = at; save(); },
+      read: function (id, at, now) { var e = entry(id); e.read = at; e.seen = Math.max(e.seen, now); save(); },
       later: function (id, key, now) { entry(id).later = key ? { until: now + LATER_MS, key: key } : null; save(); },
       forget: function (id) { var s = load().sessions; if (s[id]) { delete s[id]; save(); } },
       // The list holds one account's sessions only, so an id that is missing keeps its marks for 30 days.

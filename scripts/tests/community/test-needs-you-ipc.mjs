@@ -172,13 +172,17 @@ try {
     w.update(sess("x", { lastTurnEdgeAt: Date.now() })); assert.equal((await w.kinds()).x, "finished");
     await w.call("cdb-needs-you:open-session", w.page, { id: "y" }); await sleep(50); w.show("y"); await sleep(1100);
     assert.deepEqual(await w.kinds(), { x: "finished" }, "y was opened, x not");
-    w.show("x"); await w.call("cdb-needs-you:close", w.claude); w.show("y"); await w.open(); w.show("x"); w.update(sess("x", { lastTurnEdgeAt: Date.now() + 5 })); await w.open();
-    await w.call("cdb-needs-you:close", w.claude); await w.call("cdb-jira:open", w.claude, RECT); await sleep(1100); assert.equal((await w.kinds()).x, "finished", "inbox to Jira");
+    const v = world("behind2", { state: OLD, sessions: [sess("x", { isRunning: true })] }); v.show("x"); await v.open(); await v.items();
+    v.update(sess("x", { lastTurnEdgeAt: Date.now() - 1 })); assert.equal((await v.kinds()).x, "finished");
+    await v.call("cdb-needs-you:close", v.claude); await v.call("cdb-jira:open", v.claude, RECT); await sleep(1100); assert.equal((await v.kinds()).x, "finished", "inbox to Jira");
   });
   await test("order and badge: the longest wait first, the newest finished first, stopped sessions count", async () => {
     const at = (m) => ({ lastTurnEdgeAt: T0 - m * 60000 }), w = world("order", { state: OLD, sessions: [sess("w1", { standingAsk: {}, ...at(1) }), sess("w9", { standingAsk: {}, ...at(9) }), sess("f9", at(9)), sess("f1", at(1)), sess("e", { error: "x", ...at(3) })] });
-    const by = (s, l) => l.filter((i) => i.section === s).map((i) => i.id), l = await w.items(); await sleep(300);
-    assert.deepEqual([by("waiting", l), by("finished", l), w.badge()], [["w9", "w1"], ["f1", "f9"], 3]);
+    const all = w.mgr.list; await w.items(); await sleep(300); assert.equal(w.badge(), 3);
+    for (let k = 0; k < all.length; k++) for (const l of [all, [...all].reverse()]) {
+      w.mgr.list = l.slice(k).concat(l.slice(0, k)); const o = world("order" + k + (l === all), { state: OLD, sessions: w.mgr.list });
+      assert.deepEqual((await o.items()).map((i) => i.id), ["w9", "w1", "e", "f1", "f9"]);
+    }
   });
   await test("account change: the list is read again and the other account's marks stay; a deleted session loses its marks", async () => {
     const w = world("account", { state: { since: 1, sessions: { a: { seen: Date.now(), read: 0, later: null }, b: { seen: Date.now(), read: 0, later: null } } }, sessions: [sess("a"), sess("b")] });
@@ -226,6 +230,7 @@ try {
   });
   await test("stopped: Continue only for a session with an error and no held message", async () => {
     const w = world("stopped", { state: OLD, sessions: [sess("e", { error: "API Error: 400" }), sess("c")] }); await w.open(); await w.items();
+    assert.match((await w.call("cdb-needs-you:resume", w.page, { id: "e" })).error, /just moved/); await sleep(420);
     assert.equal((await w.call("cdb-needs-you:select", w.page, { id: "e" })).canResume, true); assert.equal((await w.call("cdb-needs-you:resume", w.page, { id: "c" })).ok, false);
     w.mgr.held = true; assert.equal((await w.call("cdb-needs-you:select", w.page, { id: "e" })).canReply, false); assert.equal((await w.call("cdb-needs-you:resume", w.page, { id: "e" })).ok, false);
     w.mgr.held = false; assert.equal((await w.call("cdb-needs-you:resume", w.page, { id: "e" })).ok, true); assert.deepEqual(w.calls.filter((c) => c[0] === "send").map((c) => c[2]), ["Continue from where you stopped."]);

@@ -68,11 +68,12 @@ try {
     assert.equal(item({ pendingToolPermissions: [ask()] }, { later }).later, T + 9000);
     assert.equal(item({ pendingToolPermissions: [ask({ requestId: "r2" })] }, { later }).later, 0);
     assert.equal(item({ pendingToolPermissions: [ask(), ask({ requestId: "r2" })] }, { later }).later, 0, "a second request beside the first");
+    assert.equal(item({ pendingToolPermissions: [ask()] }, { later: { until: T + 9000, key: "ask:r1,r2" } }).later, T + 9000, "one of two answered elsewhere");
     assert.equal(item({ pendingToolPermissions: [ask()] }, { later }, T + 9001).later, 0);
   });
   await test("several requests are one item with a count, oldest first; remote sessions are marked", () => {
     const i = item({ pendingToolPermissions: [ask(), ask({ requestId: "r2", toolName: "Write" })], sshConfig: { host: "h" } });
-    assert.equal(i.count, 2); assert.equal(i.key, "ask:r2", "the newest, so that Later ends when one more request comes"); assert.equal(i.remote, true); assert.equal(i.reason, "Asks to use Bash"); assert.equal(i.project, "shop");
+    assert.equal(i.count, 2); assert.equal(i.key, "ask:r1,r2"); assert.equal(i.remote, true); assert.equal(i.reason, "Asks to use Bash"); assert.equal(i.project, "shop");
     assert.equal(item({ pendingToolPermissions: [ask({ toolName: "mcp__my_server__send_mail" })] }).reason, "Asks to use send mail (my server)");
   });
 
@@ -106,7 +107,7 @@ try {
     assert.match(v.tool, /github__issues|github issues/); assert.ok(!/\(github\)/.test(v.tool), v.tool); assert.equal(v.name, "mcp__github__issues__create_issue");
   });
   await test("whatever is cut takes Allow away; look-alike spaces show in a command, not in a question", () => {
-    for (const o of [{ input: { ["k".repeat(201)]: "x" } }, { blockedPath: "/" + "p".repeat(4096) }]) { const v = plain(R.askView(ask(o), false, false)); assert.deepEqual([v.cut, v.canAnswer], [true, false]); }
+    for (const o of [{ input: { ["k".repeat(201)]: "x" } }, { blockedPath: "/" + "p".repeat(4096) }, { title: "t".repeat(301) }]) { const v = plain(R.askView(ask(o), false, false)); assert.deepEqual([v.cut, v.canAnswer], [true, false]); }
     for (const c of ["\u034f", "\u2800", "\u00a0", "\u202f", "\u3000", "\u{1d173}", "\u{1bca0}"]) assert.match(plain(R.askView(ask({ input: { command: "a" + c + "b" } }), false, false)).fields[0].text, /^a(\\u[0-9a-f]{4})+b$/);
     const q = (label) => ask({ toolName: "AskUserQuestion", input: { questions: [{ question: "Prix\u202f?", header: "", multiSelect: false, options: [{ label, description: "" }, { label: "B", description: "" }] }] } });
     const v = plain(R.askView(q("\u26a0\ufe0f Oui"), false, false)); assert.equal(v.questions[0].question, "Prix\u202f?"); assert.equal(v.questions[0].options[0].label, "\u26a0 Oui");
@@ -127,10 +128,11 @@ try {
     fs.writeFileSync(conf, "{ broken"); assert.match(s.prefWrite(false).error, /not valid JSON/); assert.equal(fs.readFileSync(conf, "utf8"), "{ broken");
     fs.writeFileSync(path.join(dir, "claude-desktop-extra.jsonc"), '{ "needsYouInbox": true, }');
     assert.deepEqual(plain(s.prefRead()), { enabled: true, locked: true }); assert.equal(s.prefWrite(false).ok, false);
-    s.begin(T, true); s.see("a", T + 1); s.read("a", T + 2); s.later("a", "ask:r1", T); s.see("b", T + 3); s.see("__proto__", 5); s.prune({ a: true }, T + 31 * 86400000); s.flush();
+    s.begin(T, true); s.see("a", T + 1); s.read("a", T - 40 * 86400000, T + 2); s.read("c", T - 40 * 86400000, T + 20 * 86400000); s.later("a", "ask:r1", T); s.see("b", T + 3); s.see("__proto__", 5); s.prune({ a: true }, T + 31 * 86400000); s.flush();
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     const again = storeAt(dir); again.begin(T + 99, false);
-    assert.deepEqual(plain(again.marks("a")), { since: T, seen: T + 1, read: T + 2, later: { until: T + 3600000, key: "ask:r1" } });
+    assert.deepEqual(plain(again.marks("a")), { since: T, seen: T + 2, read: T - 40 * 86400000, later: { until: T + 3600000, key: "ask:r1" } });
+    assert.equal(again.marks("c").read, T - 40 * 86400000, "kept for 30 days after the click, however old the session is");
     assert.deepEqual(plain(again.marks("b")), { since: T, seen: 0, read: 0, later: null });
     again.begin(T + 99, true); assert.equal(again.marks("a").since, T + 99); assert.equal(again.marks("a").read, 0);
     again.reset(); assert.equal(fs.existsSync(file), false);

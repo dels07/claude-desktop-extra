@@ -756,9 +756,9 @@
   </div>
 
   <div class="stat-line">
-    <span class="stat"><strong data-count="total">79</strong> <a href="#patches">patches on the official build, and growing</a></span>
-    <span class="stat"><strong data-count="core">52</strong> core: where Anthropic lacks compatibility</span>
-    <span class="stat"><strong data-count="community">27</strong> community: improvements and features</span>
+    <span class="stat"><strong data-count="total">81</strong> <a href="#patches">patches on the official build, and growing</a></span>
+    <span class="stat"><strong data-count="core">53</strong> core: where Anthropic lacks compatibility</span>
+    <span class="stat"><strong data-count="community">28</strong> community: improvements and features</span>
   </div>
 </div>
 
@@ -1197,7 +1197,7 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
   <p>The optional features in Settings &rarr; Extra &rarr; Community, in the same groups the app uses. Each has its own switch; all but the Theme picker start off, and off keeps Anthropic's behavior.</p>
 
   <div class="cf-search" id="cf-search" hidden>
-    <input type="search" id="cf-filter" data-count-placeholder="features" placeholder="Filter 24 features by name or description" aria-label="Filter community features" autocomplete="off">
+    <input type="search" id="cf-filter" data-count-placeholder="features" placeholder="Filter 25 features by name or description" aria-label="Filter community features" autocomplete="off">
     <button type="button" class="cf-clear" id="cf-clear" aria-label="Clear filter" hidden>&times;</button>
   </div>
 
@@ -1229,6 +1229,10 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
         <div class="cf-row">
           <div class="cf-title">Native dialog with 'Allow always' for starting other sessions <span class="cf-hint badge-default">applies live</span></div>
           <div class="cf-note">Asks with a system dialog (Deny, Allow once, Allow always) when Claude wants to start another Code session. Off (the default) keeps Anthropic's in-chat card, and turning it off forgets every remembered approval. Applies live.</div>
+        </div>
+        <div class="cf-row">
+          <div class="cf-title">Needs you inbox <span class="cf-hint badge-default">applies live</span></div>
+          <div class="cf-note">Adds a Needs you row with a counter to the sidebar. It opens a page with every local Code session that waits for you, stopped or finished, its last messages, and buttons to allow once, deny, answer or reply without opening the session. Requests that upstream only allows on their own card open the session instead. Applies live.</div>
         </div>
         <div class="cf-row">
           <div class="cf-title">Jira issue tracker <span class="cf-hint badge-default">applies live</span></div>
@@ -1341,7 +1345,7 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
 <!-- PATCHES -->
 <section id="patches" class="fade-in">
   <div class="section-label">How it works</div>
-  <h2><span data-count="total">79</span> patches on the official build, and growing</h2>
+  <h2><span data-count="total">81</span> patches on the official build, and growing</h2>
   <p>We start from Anthropic's official Claude Desktop Linux <code>.deb</code>, apply small JavaScript patches to its <code>app.asar</code>, and repackage the result for each distro.</p>
 
   <div class="steps-grid">
@@ -1362,13 +1366,13 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
   <div class="cowork-box">
     <div class="cowork-mode">
       <div class="badge badge-default">Always on</div>
-      <div class="tier-count" data-count="core">52</div>
+      <div class="tier-count" data-count="core">53</div>
       <h3>Core patches</h3>
-      <p>Where Anthropic lacks compatibility: general Linux patches for the tray, portals, Wayland and X11, the sandbox, Cowork on non-Debian distros and more, plus the shared infrastructure the features build on (the Extra settings pages, the theme engine, profiles). In the repo they are split into <span data-count="linux">40</span> Linux fixes (<code>patches/linux/</code>) and <span data-count="coreplumbing">12</span> core plumbing patches (<code>patches/core/</code>).</p>
+      <p>Where Anthropic lacks compatibility: general Linux patches for the tray, portals, Wayland and X11, the sandbox, Cowork on non-Debian distros and more, plus the shared infrastructure the features build on (the Extra settings pages, the theme engine, profiles). In the repo they are split into <span data-count="linux">40</span> Linux fixes (<code>patches/linux/</code>) and <span data-count="coreplumbing">13</span> core plumbing patches (<code>patches/core/</code>).</p>
     </div>
     <div class="cowork-mode">
       <div class="badge badge-exp">Switchable</div>
-      <div class="tier-count" data-count="community">27</div>
+      <div class="tier-count" data-count="community">28</div>
       <h3>Community patches</h3>
       <p>Improvements and features, each behind its own switch under Settings &rarr; Extra &rarr; Community (<code>patches/community/</code>); all but the Theme picker start off. Their switches are the <a href="#community">community features</a> above.</p>
     </div>
@@ -1381,18 +1385,18 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
   <!-- Generated by scripts/gen-site-patch-catalog.py from docs/patches.md - do not edit by hand. -->
   <div class="pc-controls" id="pc-controls" hidden>
     <div class="cf-search">
-      <input type="search" id="pc-filter" placeholder="Filter 79 patches by name or description" aria-label="Filter patches" autocomplete="off">
+      <input type="search" id="pc-filter" placeholder="Filter 81 patches by name or description" aria-label="Filter patches" autocomplete="off">
       <button type="button" class="cf-clear" id="pc-clear" aria-label="Clear filter" hidden>&times;</button>
     </div>
     <div class="pc-tiers" role="group" aria-label="Patch tier">
-      <button type="button" class="pc-tier active" data-tier="all" aria-pressed="true">All (79)</button>
-      <button type="button" class="pc-tier" data-tier="core" aria-pressed="false">Core (52)</button>
-      <button type="button" class="pc-tier" data-tier="community" aria-pressed="false">Community (27)</button>
+      <button type="button" class="pc-tier active" data-tier="all" aria-pressed="true">All (81)</button>
+      <button type="button" class="pc-tier" data-tier="core" aria-pressed="false">Core (53)</button>
+      <button type="button" class="pc-tier" data-tier="community" aria-pressed="false">Community (28)</button>
     </div>
   </div>
   <div id="pc-groups">
     <div class="cf-group pc-group" id="pc-community" data-tier="community">
-      <h3 class="pc-group-h">Community features <span class="pc-group-n">27</span></h3>
+      <h3 class="pc-group-h">Community features <span class="pc-group-n">28</span></h3>
       <div class="cf-group-sub">Improvements and features, each behind its own switch in Settings -&gt; Extra -&gt; Community. <code>patches/community/</code></div>
       <div class="cf-list">
         <div class="cf-row pc-row" id="patch-add_feature_theme_picker" data-tier="community">
@@ -1479,6 +1483,10 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_session_start_always_allow.nim">add_feature_session_start_always_allow.nim</a> <span class="cf-hint badge-exp">Community</span></div>
           <div class="cf-note">Opt-in <strong>Native dialog with &#x27;Allow always&#x27; for starting other sessions</strong> switch: when Claude asks to start another Code session, a native dialog parented to the main window offers Deny (the default) / Allow once / Allow always instead of the in-chat card, where upstream withholds a lasting approval for this tool. Allow always is remembered for the asking project and displayed local destination (default or explicit <code>cwd</code>) separately; the default destination persists, while an explicit folder is asked again in a new asking session or after a restart (upstream tracks first use in memory); another folder asks for its own consent, while a host, environment, preset, cloud or higher permission mode keeps the original card. Native first-use folder consent stays visible (including Manual mode&#x27;s ordinary ask for a new folder); nothing inside the new session is approved. Off by default (= upstream&#x27;s card), applies live; switching it off forgets remembered approvals; the <code>.jsonc</code> key <code>sessionStartAlwaysAllow</code> locks the switch. A hidden or minimized window, anything the broker would ask about for another reason, or any failure before an answer leaves upstream&#x27;s card in charge, and logs <code>[session-start-always-allow] card kept: &lt;reason&gt;</code>. <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/session-start-permission.md">Scope and fail directions</a></div>
         </div>
+        <div class="cf-row pc-row" id="patch-add_feature_needs_you" data-tier="community">
+          <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_needs_you.nim">add_feature_needs_you.nim</a> <span class="cf-hint badge-exp">Community</span></div>
+          <div class="cf-note">Opt-in <strong>Needs you inbox</strong> switch: a <strong>Needs you</strong> row with a counter in the Code tab&#x27;s sidebar opens a page over the content area with every local Code session that waits for you, stopped with an error or finished since you last looked, its last messages, and the answer beside it: <strong>Allow once</strong>, <strong>Deny</strong>, answers to questions, a reply, or <strong>Continue</strong> after an error. <strong>Allow once</strong> follows Anthropic&#x27;s rule for the Allow button on notifications and a fixed list of tools, and shows the complete input; other requests open the session. Off by default, applies live; off removes the row and refuses every call. <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/needs-you.md">What is listed, limits</a></div>
+        </div>
         <div class="cf-row pc-row" id="patch-add_feature_jira_tracker" data-tier="community">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_jira_tracker.nim">add_feature_jira_tracker.nim</a> <span class="cf-hint badge-exp">Community</span></div>
           <div class="cf-note">Opt-in <strong>Jira issue tracker</strong> switch: a <strong>Jira</strong> row in the main window&#x27;s sidebar (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>) opens a page over the content area with your Jira Cloud tickets as a list or a board with drag and drop (presets, project filter, JQL, saved queries, subtasks, Board and Backlog moves), a read-only detail panel with an image and video viewer, status changes from a menu, and <strong>Send to agent</strong>: a new Code session in a folder you pick, with the ticket in its first message. Requests go only to your <code>*.atlassian.net</code> site or <code>api.atlassian.com</code>, with your Atlassian email and an API token encrypted with the system keyring and never sent back to a page. Off by default, applies live; off removes the row and the page and refuses every Jira call. <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/jira-tracker.md">Setup and limits</a>; anchors: <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/baseline/JIRA_TRACKER_ANCHORS.md">baseline/JIRA_TRACKER_ANCHORS.md</a></div>
@@ -1506,7 +1514,7 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
       </div>
     </div>
     <div class="cf-group pc-group" id="pc-core" data-tier="core">
-      <h3 class="pc-group-h">Core infrastructure <span class="pc-group-n">12</span></h3>
+      <h3 class="pc-group-h">Core infrastructure <span class="pc-group-n">13</span></h3>
       <div class="cf-group-sub">Always on: the shared plumbing the features build on. <code>patches/core/</code></div>
       <div class="cf-list">
         <div class="cf-row pc-row" id="patch-add_feature_about_extra" data-tier="core">
@@ -1528,6 +1536,10 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
         <div class="cf-row pc-row" id="patch-add_growthbook_overrides" data-tier="core">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/core/add_growthbook_overrides.nim">add_growthbook_overrides.nim</a> <span class="cf-hint badge-core">Core: plumbing</span></div>
           <div class="cf-note">Lets you <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/feature-flags.md">override Anthropic&#x27;s feature flags</a> from your own config file. Upstream has no local override mechanism - the flag cache is encrypted</div>
+        </div>
+        <div class="cf-row pc-row" id="patch-add_session_page_captures" data-tier="core">
+          <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/core/add_session_page_captures.nim">add_session_page_captures.nim</a> <span class="cf-hint badge-core">Core: plumbing</span></div>
+          <div class="cf-note">Shared plumbing for our pages over the content area (the Jira tracker and the Needs you inbox): the page host that shows one local page at a time beside the sidebar, and handles to Anthropic&#x27;s Code session manager and to the moment a view is attached. It changes nothing by itself</div>
         </div>
         <div class="cf-row pc-row" id="patch-add_tool_path_resolver" data-tier="core">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/core/add_tool_path_resolver.nim">add_tool_path_resolver.nim</a> <span class="cf-hint badge-core">Core: plumbing</span></div>

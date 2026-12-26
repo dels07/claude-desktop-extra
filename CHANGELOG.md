@@ -2,6 +2,15 @@
 
 All notable changes to the claude-desktop-extra packages will be documented in this file.
 
+## 2026-12-27
+
+### Needs you inbox: one page for every Code session that waits (opt-in)
+
+- **New switch: Needs you inbox** (Settings -> Extra -> Community Features -> Code, off by default). A **Needs you** row with a counter in the Code tab's sidebar opens a page with every local Code session that waits for you, stopped with an error or finished since you last looked, with its last messages.
+- **Answer on the page:** **Allow once**, **Deny**, answers to Claude's questions, a reply, or **Continue** after an error. **Allow once** is offered only where Anthropic's own notification would offer it and only for a fixed list of tools, with the complete input on screen; every other request opens the session. There is no "Always allow".
+- **Later** hides a session for an hour, **Mark as read** removes it. SSH sessions are listed and answered in the session itself.
+- Details and limits: [docs/needs-you.md](docs/needs-you.md).
+
 ## 2026-12-25
 
 ### Upstream v20.3155.1

@@ -6,17 +6,14 @@
 
   var _e = require("electron");
   var _fs = require("fs"), _path = require("path"), _crypto = require("crypto"), _cp = require("child_process");
-  var SOURCES = { html: "__CDB_JIRA_PAGE_HTML__", page: "__CDB_JIRA_PAGE_JS__", adf: "__CDB_JIRA_ADF_SRC__", preload: "__CDB_JIRA_PRELOAD__" };
+  var SOURCES = { html: "__CDB_JIRA_PAGE_HTML__", scripts: ["__CDB_JIRA_ADF_SRC__", "__CDB_JIRA_PAGE_JS__"], preload: "__CDB_JIRA_PRELOAD__" };
   var WEB_SRC = "__CDB_JIRA_WEB_SRC__";
-  var SHORTCUT_KEY = "j";
   var KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/, PROJECT_RE = /^[A-Z][A-Z0-9_]+$/, ID_RE = /^\d{1,12}$/, PAGE_TOKEN_RE = /^[\x21-\x7e]{1,4096}$/;
   var PRESETS = {
     assigned: { label: "Assigned to me, not done", jql: "assignee = currentUser() AND statusCategory != Done" },
     reported: { label: "Reported by me, not done", jql: "reporter = currentUser() AND statusCategory != Done" }
   };
   var MAX_JQL = 2000, PREF_TTL_MS = 1000;
-  var SETUP_3P = /^app:\/\/localhost\/setup-desktop-3p(?:[\/?#]|$)/i;
-  var INJECT_TRIES = 10;
 
   var logQueue = [];
   function emit(line) { try { (globalThis.__cdbDiag || function () {})(line); } catch (e) {} }
@@ -26,7 +23,7 @@
     if (logQueue) { var q = logQueue; logQueue = null; q.forEach(emit); }
     emit(line);
   }
-  function noop() {}
+  if (typeof globalThis.__cdbOverlayHostFactory !== "function") { log("page host missing"); return; }
   function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
   function bad(what) { return { ok: false, error: "bad " + what }; }
 
@@ -41,162 +38,30 @@
     if (now - pref.at > PREF_TTL_MS) { try { pref.on = store.prefRead().enabled === true; } catch (e) { pref.on = false; } pref.at = now; }
     return pref.on;
   }
-  var THEME_JS = "(function(){var d=document.documentElement,c=getComputedStyle(d),b=document.body?getComputedStyle(document.body):c,v={},n=0;" +
-    "for(var i=0;i<c.length&&n<4000;i++){var k=c[i];if(k.indexOf('--cds-')===0){v[k]=c.getPropertyValue(k).trim();n++;}}" +
-    "var df=document.querySelector('.dframe-root'),ci=document.querySelector('.dframe-content-inner');" +
-    "var st=!!(ci&&d.hasAttribute('data-cdb-jira-open')&&((df&&df.hasAttribute('data-engine-backdrop-on'))||/^(transparent|rgba\\([^)]*,\\s*0\\))$/i.test(b.backgroundColor||'')));" +
-    "return{vars:v,scheme:c.colorScheme||'',font:b.fontFamily||'',bg:b.backgroundColor||'',fg:b.color||'',seeThrough:st};})()";
-  var THEME_BAD = /url\(|expression\(|[;{}\\<>]/i, THEME_NAME = /^--cds-[A-Za-z0-9_-]{1,120}$/, THEME_MAX_NAMES = 2000, THEME_MAX_BYTES = 131072;
-  var themePushed = { id: -1, hash: "" }, themeCapLogged = false;
-  function themeValue(v) { return typeof v === "string" && v.length <= 200 && !THEME_BAD.test(v) ? v : null; }
-  function themeClean(raw) {
-    if (!isObj(raw)) return null;
-    var vars = isObj(raw.vars) ? raw.vars : {}, out = { vars: {} }, size = 0, n = 0, capped = false;
-    Object.keys(vars).forEach(function (k) {
-      var v = THEME_NAME.test(k) ? themeValue(vars[k]) : null;
-      if (v === null) return;
-      if (n >= THEME_MAX_NAMES || size + k.length + v.length + 6 > THEME_MAX_BYTES) { capped = true; return; }
-      out.vars[k] = v; n++; size += k.length + v.length + 6;
-    });
-    ["scheme", "font", "bg", "fg"].forEach(function (k) { var v = themeValue(raw[k]); out[k] = v === null ? "" : v; });
-    if (raw.seeThrough === true) out.seeThrough = true;
-    if (capped && !themeCapLogged) { themeCapLogged = true; log("theme: capped at " + n + " values"); }
-    return out;
-  }
-  function readTheme() {
-    var wc = view.claudeContents();
-    if (!wc) return Promise.resolve(null);
-    return webCall(wc, THEME_JS).then(themeClean, function () { return null; });
-  }
-  function themeHash(theme) { return _crypto.createHash("sha256").update(JSON.stringify(theme)).digest("hex"); }
-  function pushTheme() {
-    if (!enabled()) return;
-    readTheme().then(function (theme) {
-      var t = view.trackerContents();
-      if (!theme || !t) return;
-      var h = themeHash(theme);
-      if (themePushed.id === t.id && themePushed.hash === h) return;
-      themePushed = { id: t.id, hash: h };
-      try { t.send("cdb-jira:theme", theme); } catch (e) {}
-    });
-  }
-  var THEME_POLL_MS = 1000, themeWatch = 0;
-  // Custom themes and claude.ai's own appearance switch send no event, so the open page re-reads the theme.
-  function watchTheme() {
-    if (themeWatch) return;
-    themeWatch = setTimeout(function () {
-      themeWatch = 0;
-      if (!view.isOpen() || !enabled()) return;
-      pushTheme();
-      watchTheme();
-    }, THEME_POLL_MS);
-  }
-  var view = globalThis.__cdbJiraViewFactory({ electron: _e, fs: _fs, path: _path, crypto: _crypto, userData: userData, sources: SOURCES, log: log,
-    onFocus: pushTheme, onKey: onKey, remeasure: function (wc) { return webCall(wc, "window.__cdbJiraWeb?window.__cdbJiraWeb.rect():null"); }, onHidden: function () { webCall(view.claudeContents(), "window.__cdbJiraWeb&&window.__cdbJiraWeb.setActive(false)"); } });
-  var sender = globalThis.__cdbJiraSendFactory({ store: store, client: client, adf: adf, prompt: prompt, fs: _fs, dialog: _e.dialog, log: log,
-    window: function () { return view.hostWindow(); }, enabled: enabled,
-    gitWorkTree: function (folder) { return globalThis.__cdbJiraIsGitWorkTree(_cp.execFile, folder); },
-    getManager: function () {
-      var get = globalThis.__cdbJiraSessions;
-      return typeof get === "function" ? Promise.resolve().then(get).catch(function () { return null; }) : Promise.resolve(null);
-    },
-    closeTracker: function () { view.close("sent"); }, navigate: navigate, notify: notify });
-
-  var openedPath = "";
-  function pathOf(url) {
-    try { var u = new URL(String(url)); return u.protocol + "//" + u.host + u.pathname; } catch (e) { return ""; }
-  }
-  var lastRoute = "";
-  function routeOf(url) { try { var u = new URL(String(url)); return u.pathname + u.search + u.hash; } catch (e) { return ""; } }
-  function inSettings(url) { try { return /^\/settings(\/|$)/.test(new URL(String(url)).pathname); } catch (e) { return false; } }
-  function noteRoute(wc, url) { if (!inSettings(url) && routeOf(url) && mainView(wc)) lastRoute = routeOf(url); }
-  function leaveSettings(wc) {
-    var nav = globalThis.__cdbNavigation, d = null;
-    try { d = nav && typeof nav.getDispatcher === "function" ? nav.getDispatcher(wc) : null; } catch (e) { d = null; }
-    if (!d || typeof d.dispatchNavigate !== "function") { log("navigate: no dispatcher"); return Promise.resolve(); }
-    try { d.dispatchNavigate(lastRoute || "/epitaxy"); } catch (e) { return Promise.resolve(); }
-    return new Promise(function (resolve) {
-      var tries = 0;
-      (function wait() {
-        if (wc.isDestroyed() || !inSettings(wc.getURL()) || ++tries > 30) { resolve(); return; }
-        setTimeout(wait, 100);
-      })();
-    });
-  }
-  function openFor(wc, rect) {
-    if (!wc.isDestroyed() && inSettings(wc.getURL())) return leaveSettings(wc).then(function () { return openNow(wc, rect); });
-    return openNow(wc, rect);
-  }
-  function openNow(wc, rect) {
-    var r = view.open(wc, rect);
-    if (r.ok) { openedPath = pathOf(wc.getURL()); pushTheme(); watchTheme(); }
-    return r;
-  }
-  function webCall(wc, code) {
-    try { if (wc && !wc.isDestroyed()) return wc.executeJavaScript(code).catch(function () { return null; }); } catch (e) {}
-    return Promise.resolve(null);
-  }
-  function mainView(wc) {
-    var g = globalThis.__cdbSenderGuard;
-    try { return !!wc && !wc.isDestroyed() && !!g && g.originAllowed(wc.getURL() || "") && !SETUP_3P.test(wc.getURL() || "") && !!view.hostOf(wc); }
-    catch (e) { return false; }
-  }
-  function originOk(wc) {
-    var g = globalThis.__cdbSenderGuard;
-    try { return !!g && g.originAllowed(wc.getURL() || ""); } catch (e) { return false; }
-  }
-  function okClaude(ev) { var g = globalThis.__cdbSenderGuard; return !!g && g.okSender(ev) && mainView(ev.sender); }
-  function okPref(ev) { var g = globalThis.__cdbSenderGuard; return !!g && g.okSender(ev); }
-  function okTracker(ev) { return !!ev && view.isTracker(ev.sender) && !(ev.senderFrame && ev.senderFrame.parent); }
-  function navigate(route) {
-    var nav = globalThis.__cdbNavigation, wc = view.claudeContents(), d = null;
-    try { d = nav && wc && typeof nav.getDispatcher === "function" ? nav.getDispatcher(wc) : null; } catch (e) { d = null; }
-    if (!d || typeof d.dispatchNavigate !== "function") { log("navigate: no dispatcher"); return false; }
-    try { d.dispatchNavigate(route); return true; } catch (e) { return false; }
-  }
-  function notify(text) {
-    try { if (_e.Notification && _e.Notification.isSupported()) new _e.Notification({ title: "Jira", body: text }).show(); } catch (e) {}
-  }
   var ROW_CSS = '[data-testid="sidebar"] [data-cdb-jira-row].cdb-jira-row-active,[data-testid="sidebar"] [data-cdb-jira-row]:not([data-row]) .cdb-jira-row-active{background:var(--df-selected,var(--cds-fill-ghost-selected,var(--cds-fill-ghost-hover,rgba(127,127,127,.14))));color:var(--cds-text-primary,currentColor)}' +
     'html[data-cdb-jira-open] [data-testid="sidebar"] :is([data-selected],[aria-current="page"]):not([data-cdb-jira-row]):not([data-cdb-jira-row] *):not(:hover){background-color:transparent!important;background-image:none!important;box-shadow:none!important;border-color:transparent!important}' +
     'html[data-cdb-jira-open] [data-testid="sidebar"] .hit-row[data-selected]:not([data-cdb-jira-row]):not([data-cdb-jira-row] *)::after{display:none!important}' +
     'html[data-cdb-jira-open] .dframe-content-inner,html[data-cdb-jira-open] .dframe-content-inner *{visibility:hidden!important}';
-  var rowCss = new WeakMap();
-  function dropRowCss(wc) {
-    var old = rowCss.get(wc);
-    rowCss.delete(wc);
-    if (old) old.then(function (key) { if (key && !wc.isDestroyed()) return wc.removeInsertedCSS(key); }).catch(function () {});
-  }
-  function injectRow(wc) {
-    dropRowCss(wc);
-    try { var p = Promise.resolve(wc.insertCSS(ROW_CSS)); p.catch(function () {}); rowCss.set(wc, p); } catch (e) {}
-    webCall(wc, WEB_SRC);
-  }
-  function injectWhenAttached(wc, tries) {
-    if (wc.isDestroyed() || !enabled()) return;
-    if (mainView(wc)) { injectRow(wc); return; }
-    if (tries > 0 && originOk(wc)) setTimeout(function () { injectWhenAttached(wc, tries - 1); }, 500);
-  }
-  function eachMainView(fn) {
-    try { _e.webContents.getAllWebContents().forEach(function (wc) { if (mainView(wc)) fn(wc); }); } catch (e) {}
+  var host = globalThis.__cdbOverlayHostFactory({ electron: _e, fs: _fs, path: _path, crypto: _crypto, userData: userData, sources: SOURCES, log: log, enabled: enabled,
+    channel: "cdb-jira", dir: "cdb-jira-tracker", file: "tracker.html", name: "Jira", webGlobal: "__cdbJiraWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, openAttr: "data-cdb-jira-open",
+    zoomKeyHook: "__cdbJiraLightboxKey", shortcutKey: "j", offMessage: "The Jira tracker is switched off." });
+  var view = host.view;
+  var sender = globalThis.__cdbJiraSendFactory({ store: store, client: client, adf: adf, prompt: prompt, fs: _fs, dialog: _e.dialog, log: log,
+    window: function () { return view.hostWindow(); }, enabled: enabled,
+    gitWorkTree: function (folder) { return globalThis.__cdbJiraIsGitWorkTree(_cp.execFile, folder); },
+    getManager: function () {
+      var get = globalThis.__cdbCodeSessions;
+      return typeof get === "function" ? Promise.resolve().then(get).catch(function () { return null; }) : Promise.resolve(null);
+    },
+    closeTracker: function () { view.close("sent"); }, navigate: host.navigate, notify: notify });
+
+  function notify(text) {
+    try { if (_e.Notification && _e.Notification.isSupported()) new _e.Notification({ title: "Jira", body: text }).show(); } catch (e) {}
   }
   function applySwitch(on) {
     pref.at = 0;
-    if (on) { eachMainView(injectRow); return; }
-    clearCaches();
-    view.destroy();
-    eachMainView(function (wc) { dropRowCss(wc); webCall(wc, "window.__cdbJiraWeb&&window.__cdbJiraWeb.remove()"); });
-  }
-  function onKey(wc, ev, input) {
-    if (!input || input.type !== "keyDown" || !input.control || !input.shift || input.alt || input.meta) return;
-    if (String(input.key || "").toLowerCase() !== SHORTCUT_KEY || !enabled()) return;
-    if (view.isTracker(wc)) { ev.preventDefault(); view.close("shortcut"); return; }
-    if (!mainView(wc)) return;
-    ev.preventDefault();
-    if (view.isOpen()) { view.close("shortcut"); return; }
-    webCall(wc, "window.__cdbJiraWeb?window.__cdbJiraWeb.open():false").then(function (handled) {
-      if (handled !== true) openFor(wc, view.fullRect(wc));
-    });
+    if (!on) clearCaches();
+    host.applySwitch(on);
   }
   function jqlFor(q) {
     if (!isObj(q)) return null;
@@ -428,9 +293,6 @@
   }
 
   var CLAUDE = {
-    "cdb-jira:open": function (ev, rect) { return openFor(ev.sender, rect); },
-    "cdb-jira:close": function () { return view.close("web"); },
-    "cdb-jira:bounds": function (ev, rect) { return view.bounds(ev.sender, rect); },
     "cdb-jira:sidebar-read": function () { return { ok: true, pinned: store.state().sidebarPinned }; },
     "cdb-jira:sidebar-set": function (ev, pinned) {
       if (typeof pinned !== "boolean") return bad("sidebar state");
@@ -504,7 +366,6 @@
       var r = store.stateWrite({ board: { project: a.project, id: a.boardId } });
       return r.ok ? { ok: true } : bad("board choice");
     },
-    "cdb-jira:cover": function () { return { ok: true, full: view.isFullCover() }; },
     "cdb-jira:details": function (ev, a) {
       if (!isObj(a) || typeof a.open !== "boolean") return bad("details state");
       var r = store.stateWrite({ detailsOpen: a.open });
@@ -579,21 +440,6 @@
       if (!url) return bad("link");
       return Promise.resolve(_e.shell.openExternal(url)).then(function () { return { ok: true }; }, function () { return { ok: false, error: "could not open the link" }; });
     },
-    "cdb-jira:hide": function () { return view.close("page"); },
-    "cdb-jira:theme": function (ev) {
-      return readTheme().then(function (theme) {
-        if (!theme) return { ok: false, error: "no theme" };
-        var t = ev && ev.sender;
-        if (t) themePushed = { id: t.id, hash: themeHash(theme) };
-        return { ok: true, theme: theme };
-      });
-    },
-    "cdb-jira:open-settings": function () {
-      var wc = view.claudeContents();
-      view.close("settings");
-      webCall(wc, "window.__cdbExtraOpen&&window.__cdbExtraOpen(\"features\")");
-      return { ok: true };
-    },
     "cdb-jira:query-save": function (ev, a) {
       if (!isObj(a)) return bad("query");
       var r = store.stateWrite({ saveQuery: { name: a.name, jql: a.jql } });
@@ -606,40 +452,5 @@
     }
   };
 
-  function register(map, check, needsOn) {
-    Object.keys(map).forEach(function (ch) {
-      try { _e.ipcMain.removeHandler(ch); } catch (e) {}
-      _e.ipcMain.handle(ch, function (ev) {
-        if (!check(ev)) return { ok: false, error: "rejected: unrecognized sender" };
-        if (needsOn && !enabled()) return { ok: false, error: "The Jira tracker is switched off." };
-        try {
-          return Promise.resolve(map[ch].apply(null, arguments)).catch(function (e) { log(ch + " failed (" + ((e && e.name) || "Error") + ")"); return { ok: false, error: "internal error" }; });
-        } catch (e) { log(ch + " failed (" + ((e && e.name) || "Error") + ")"); return { ok: false, error: "internal error" }; }
-      });
-    });
-  }
-  try { if (_e.nativeTheme && typeof _e.nativeTheme.on === "function") _e.nativeTheme.on("updated", function () { if (view.isOpen()) setTimeout(pushTheme, 100); }); } catch (e) {}
-  register(CLAUDE, okClaude, true);
-  register(PREF, okPref, false);
-  register(TRACKER, okTracker, true);
-
-  _e.app.on("web-contents-created", function (_ev, wc) {
-    wc.on("dom-ready", function () { if (enabled()) injectWhenAttached(wc, INJECT_TRIES); });
-    wc.on("did-navigate", function (_e2, url) { noteRoute(wc, url); if (view.claudeContents() === wc) view.close("navigate"); });
-    wc.on("did-navigate-in-page", function (_e2, url, isMainFrame) {
-      if (isMainFrame !== false) noteRoute(wc, url);
-      if (isMainFrame !== false && view.claudeContents() === wc && pathOf(url) !== openedPath) view.close("navigate");
-      if (isMainFrame !== false && enabled() && mainView(wc)) webCall(wc, "window.__cdbJiraWeb&&window.__cdbJiraWeb.refresh()");
-    });
-    wc.on("before-input-event", function (ev, input) { if (!view.isTracker(wc)) onKey(wc, ev, input); });
-  });
-  _e.app.whenReady().then(function () {
-    setTimeout(function () {
-      var hook = globalThis.__cdbJiraOnNativeViewAttached;
-      if (typeof hook === "function") hook(function (win) { if (view.isOpen() && view.hostWindow() === win) view.close("upstream-view"); });
-      else log("hook:native-view missing");
-      if (typeof globalThis.__cdbJiraSessions !== "function") log("hook:session-manager missing");
-      log("installed; switch " + (enabled() ? "on" : "off"));
-    }, 0);
-  }, noop);
+  host.install({ claude: CLAUDE, pref: PREF, page: TRACKER });
 })();

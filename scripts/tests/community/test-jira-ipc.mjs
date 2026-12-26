@@ -690,7 +690,7 @@ try {
       }
     }
   });
-  const MODULES = ["js/jira_tracker_adf.js", "js/jira_tracker_client.js", "js/jira_tracker_store.js", "js/jira_tracker_prompt.js", "js/jira_tracker_send.js", "js/jira_tracker_view.js"];
+  const MODULES = ["js/jira_tracker_adf.js", "js/jira_tracker_client.js", "js/jira_tracker_store.js", "js/jira_tracker_prompt.js", "js/jira_tracker_send.js", "js/overlay_page_view.js", "js/overlay_page_host.js"];
   function mainSource() {
     const subs = { "__CDB_JIRA_PAGE_HTML__": read("js/jira_tracker_page.html"), "__CDB_JIRA_PAGE_JS__": read("js/jira_tracker_page.js"),
       "__CDB_JIRA_ADF_SRC__": read("js/jira_tracker_adf.js"), "__CDB_JIRA_PRELOAD__": read("js/jira_tracker_preload.js"), "__CDB_JIRA_WEB_SRC__": read("js/jira_tracker_web_page.js") };
@@ -1276,7 +1276,7 @@ try {
     const w = world(path.join(temp, "w-close"));
     await on(w);
     let listener = null;
-    w.ctx.__cdbJiraOnNativeViewAttached = (f) => { listener = f; };
+    w.ctx.__cdbOnNativeViewAttached = (f) => { listener = f; };
     w.emitApp("ready");
     await new Promise((r) => setTimeout(r, 5));
     const reopen = async () => { await w.call("cdb-jira:open", w.claude, RECT); assert.equal(w.views[0].visible, true); };
@@ -1310,7 +1310,7 @@ try {
     const w = world(path.join(temp, "w-upstream-focus"));
     await on(w);
     let listener = null;
-    w.ctx.__cdbJiraOnNativeViewAttached = (f) => { listener = f; };
+    w.ctx.__cdbOnNativeViewAttached = (f) => { listener = f; };
     w.emitApp("ready");
     await new Promise((r) => setTimeout(r, 5));
     await w.call("cdb-jira:open", w.claude, RECT);

@@ -1,9 +1,11 @@
-;/*__CDB_JIRA_VIEW__*/(function () {
+;/*__CDB_OVERLAY_VIEW__*/(function () {
   "use strict";
   if (typeof process === "undefined" || process.platform !== "linux") return;
-  var DIR = "cdb-jira-tracker";
-  var SCRIPT_SLOT = "/*__CDB_JIRA_SCRIPT__*/";
-  var HASH_SLOT = "__CDB_JIRA_SCRIPT_HASH__";
+  // One page of ours lies over claude.ai at a time: opening one closes the other.
+  var current = null;
+  var SCRIPT_SLOT = "/*__CDB_PAGE_SCRIPT__*/";
+  var HASH_SLOT = "__CDB_PAGE_SCRIPT_HASH__";
+  var KEEP_FOCUS = ["upstream-view", "other-page"];
   var MAX_EDGE = 100000, REFIT_MS = 50, REFOCUS_MS = 50, PAGE_KEY_MS = 200;
   var WINDOW_EVENTS = ["resize", "maximize", "unmaximize", "restore", "enter-full-screen", "leave-full-screen"];
 
@@ -13,7 +15,7 @@
     });
   }
   function pageHtml(sources, crypto) {
-    var script = sources.adf + "\n" + sources.page;
+    var script = sources.scripts.join("\n");
     if (/<\/script/i.test(script)) throw new Error("the page script must not contain </script");
     if (sources.html.split(SCRIPT_SLOT).length !== 2 || sources.html.split(HASH_SLOT).length !== 2) throw new Error("the page template lost a slot");
     var hash = crypto.createHash("sha256").update(script, "utf8").digest("base64");
@@ -22,6 +24,7 @@
 
   function create(deps) {
     var log = deps.log || function () {};
+    var DIR = deps.dir, PARTITION = deps.dir, NAME = deps.name, self = null;
     var view = null, host = null, claude = null, shown = false, written = false, watched = null, refitTimer = null, fullCover = null;
 
     function same(a, b) { try { return !!a && !!b && !a.isDestroyed() && !b.isDestroyed() && a.id === b.id; } catch (e) { return false; } }
@@ -40,7 +43,7 @@
     }
     function assets() {
       var dir = deps.path.join(deps.userData(), DIR);
-      var html = deps.path.join(dir, "tracker.html"), preload = deps.path.join(dir, "preload.js");
+      var html = deps.path.join(dir, deps.file), preload = deps.path.join(dir, "preload.js");
       if (!written) {
         deps.fs.mkdirSync(dir, { recursive: true, mode: 448 });
         deps.fs.writeFileSync(html, pageHtml(deps.sources, deps.crypto), { encoding: "utf8", mode: 384 });
@@ -51,7 +54,7 @@
     }
     // Not the default session: once upstream's uiSchemesLatched latch is set, its main-frame
     // allowlist there cancels file:// loads (ERR_BLOCKED_BY_CLIENT). In-memory: the page stores nothing.
-    var PARTITION = "cdb-jira-tracker", sessionReady = false;
+    var sessionReady = false;
     function pageSession() {
       if (!sessionReady) {
         var ses = deps.electron.session.fromPartition(PARTITION);
@@ -89,8 +92,9 @@
       } catch (e) {}
     }
     function askPage(sign) {
-      var page;
-      try { page = Promise.resolve(view.webContents.executeJavaScript("window.__cdbJiraLightboxKey?window.__cdbJiraLightboxKey(" + JSON.stringify(sign) + "):false")).then(function (r) { return r; }, function () { return false; }); }
+      if (!deps.zoomKeyHook) return Promise.resolve(false);
+      var page, hook = "window." + deps.zoomKeyHook;
+      try { page = Promise.resolve(view.webContents.executeJavaScript(hook + "?" + hook + "(" + JSON.stringify(sign) + "):false")).then(function (r) { return r; }, function () { return false; }); }
       catch (x) { page = Promise.resolve(false); }
       return Promise.race([page, new Promise(function (r) { setTimeout(function () { r(false); }, PAGE_KEY_MS); })]);
     }
@@ -125,7 +129,7 @@
       var full = rect.x < 1;
       if (full !== fullCover) {
         fullCover = full;
-        try { if (!view.webContents.isDestroyed()) view.webContents.send("cdb-jira:cover", full); } catch (e) {}
+        try { if (!view.webContents.isDestroyed()) view.webContents.send(deps.channel + ":cover", full); } catch (e) {}
       }
     }
     function refit() {
@@ -169,13 +173,15 @@
       claude = wc;
       if (!view) {
         var a;
-        try { a = assets(); } catch (e) { log("view: cannot write the page"); return { ok: false, error: "The Jira page could not be written to the profile folder." }; }
+        try { a = assets(); } catch (e) { log("view: cannot write the page"); return { ok: false, error: "The " + NAME + " page could not be written to the profile folder." }; }
         view = new deps.electron.WebContentsView({ webPreferences: { preload: a.preload, sandbox: true, contextIsolation: true, nodeIntegration: false,
           webviewTag: false, spellcheck: false, partition: pageSession() } });
         try { if (typeof view.setBackgroundColor === "function") view.setBackgroundColor("#00000000"); } catch (e) {}
         harden(view.webContents);
         Promise.resolve(view.webContents.loadFile(a.html)).catch(function () {});
       }
+      if (current && current !== self) current.close("other-page");
+      current = self;
       h.win.contentView.addChildView(view);
       watch(h);
       place(rect);
@@ -185,7 +191,7 @@
       return { ok: true };
     }
     function bounds(wc, rect) {
-      if (!shown || !same(wc, claude)) return { ok: false, error: "the Jira page is not open" };
+      if (!shown || !same(wc, claude)) return { ok: false, error: "the " + NAME + " page is not open" };
       if (!rectOk(rect)) return { ok: false, error: "bad rectangle" };
       place(rect);
       return { ok: true };
@@ -193,16 +199,17 @@
     function close(reason) {
       if (!shown) return { ok: true };
       shown = false;
+      if (current === self) current = null;
       if (refitTimer) { clearTimeout(refitTimer); refitTimer = null; }
       var win = host && !host.win.isDestroyed() ? host.win : null, hadFocus = false;
       try { hadFocus = !!win && typeof win.isFocused === "function" && win.isFocused(); } catch (e) {}
       try { view.setVisible(false); } catch (e) {}
       // Upstream mounting its own view over claude.ai leaves focus to that view; upstream's own exit does not refocus.
-      if (reason !== "upstream-view") {
+      if (KEEP_FOCUS.indexOf(reason) < 0) {
         try { if (claude && !claude.isDestroyed()) claude.focus(); } catch (e) {}
         var wc = claude;
         setTimeout(function () {
-          if (shown) return;
+          if (shown || current) return;
           try {
             if (hadFocus && win && !win.isDestroyed() && !win.isFocused()) win.focus();
             if (wc && !wc.isDestroyed() && typeof wc.isFocused === "function" && !wc.isFocused()) wc.focus();
@@ -223,12 +230,12 @@
       try { if (!v.webContents.isDestroyed()) v.webContents.close(); } catch (e) {}
     }
 
-    return {
+    self = {
       hostOf: hostOf, open: open, bounds: bounds, close: close, destroy: destroy,
       isOpen: function () { return shown; },
       isFullCover: function () { return fullCover === true; },
-      isTracker: function (wc) { return !!view && same(view.webContents, wc); },
-      trackerContents: function () { return view && !view.webContents.isDestroyed() ? view.webContents : null; },
+      isPage: function (wc) { return !!view && same(view.webContents, wc); },
+      pageContents: function () { return view && !view.webContents.isDestroyed() ? view.webContents : null; },
       hostWindow: function () { return host && !host.win.isDestroyed() ? host.win : null; },
       claudeContents: function () { return claude && !claude.isDestroyed() ? claude : null; },
       fullRect: function (wc) {
@@ -239,8 +246,8 @@
         return { x: 0, y: 0, width: b.width / zoom, height: b.height / zoom };
       }
     };
+    return self;
   }
 
-  globalThis.__cdbJiraViewFactory = create;
-  globalThis.__cdbJiraPageHtml = pageHtml;
+  globalThis.__cdbOverlayViewFactory = create;
 })();

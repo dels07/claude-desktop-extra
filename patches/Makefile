@@ -195,13 +195,16 @@ community/add_feature_custom_shortcuts: \
   ../js/custom_shortcuts_main.js \
   ../js/custom_shortcuts_page.js
 
+core/add_session_page_captures: \
+  ../js/overlay_page_view.js \
+  ../js/overlay_page_host.js
+
 community/add_feature_jira_tracker: \
   ../js/jira_tracker_adf.js \
   ../js/jira_tracker_client.js \
   ../js/jira_tracker_store.js \
   ../js/jira_tracker_prompt.js \
   ../js/jira_tracker_send.js \
-  ../js/jira_tracker_view.js \
   ../js/jira_tracker_main.js \
   ../js/jira_tracker_page.html \
   ../js/jira_tracker_page.js \

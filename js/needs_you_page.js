@@ -8,7 +8,7 @@
     permission: "M10 3l6 2.5v4c0 3.6-2.5 6.2-6 7.5-3.5-1.300-6-3.900-6-7.500v-4zM10 7v3.500M10 13v.01", question: "M7.500 7.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.700M10 14.500v.01",
     plan: "M5 4h10v12H5zM7.500 7.500h5M7.500 10h5M7.500 12.500h3", app: "M4 4.500h12v11H4zM4 8h12", reply: "M4 5h12v8H9l-3 3v-3H4z", stopped: "M10 3.500l7 12.500H3zM10 8.500v3M10 13.700v.01", finished: "M4.500 10.500l3.500 3.500 7.500-8"
   };
-  var items = [], loaded = false, current = null, selected = "", token = 0, askId = "", askAt = 0, busy = false, drafts = Object.create(null);
+  var items = [], loaded = false, current = null, selected = "", token = 0, askId = "", askAt = 0, askReq = "", mine = "", busy = false, drafts = Object.create(null);
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
@@ -83,7 +83,7 @@
     var a = el("a", "", label); a.href = u.href; a.title = u.href;
     a.addEventListener("click", function (ev) { ev.preventDefault(); call(function () { return api.openExternal(u.href); }); });
     box.appendChild(a);
-    if (label.indexOf(u.host) < 0) box.appendChild(document.createTextNode(" (" + u.host + ")"));
+    if (label !== href && label !== u.href) box.appendChild(document.createTextNode(" (" + u.host + ")"));
   }
   function markdown(box, text) {
     var lines = String(text).split("\n"), para = [], list = null;
@@ -121,10 +121,16 @@
     box.textContent = ""; box.appendChild(col);
     box.scrollTop = end ? box.scrollHeight : top;
   }
-  function field(name, text) { var f = el("div", "field"); f.appendChild(el("span", "", name)); f.appendChild(el("pre", "", text)); return f; }
+  function field(name, text) { var f = el("div", "field"); f.appendChild(el("span", "", name)); var p = el("pre", "", text);
+    p.tabIndex = 0; p.setAttribute("aria-label", name);
+    p.addEventListener("scroll", function () { if (p.scrollTop + p.clientHeight >= p.scrollHeight - 4) { p.setAttribute("data-read", ""); guard($("ask")); } });
+    f.appendChild(p); return f;
+  }
+  // A box that scrolls can hide the end of a command, so Allow waits until its end was on screen.
+  function unread() { return Array.prototype.some.call(document.querySelectorAll("#ask .field pre:not([data-read])"), function (p) { return p.scrollHeight > p.clientHeight + 1; }); }
   function guard(box) {
-    var bs = box.querySelectorAll("button[data-answer]");
-    function set() { var early = Date.now() - askAt < GUARD_MS; Array.prototype.forEach.call(bs, function (b) { b.disabled = busy || early; }); return early; }
+    var bs = box.querySelectorAll("button[data-answer]"), hint = box.querySelector("[data-unread]");
+    function set() { var early = Date.now() - askAt < GUARD_MS, more = !!hint && unread(); if (hint) hint.hidden = !more; Array.prototype.forEach.call(bs, function (b) { b.disabled = busy || early || (more && b.hasAttribute("data-allow")); }); return early; }
     if (set()) setTimeout(set, GUARD_MS - (Date.now() - askAt) + 10);
   }
   function answerButton(label, fn, primary) { var b = button(label, function () { if (!busy && Date.now() - askAt >= GUARD_MS) fn(); }, primary); b.setAttribute("data-answer", ""); return b; }
@@ -152,12 +158,17 @@
         return { options: Array.prototype.map.call(f.querySelectorAll("input:checked"), function (n) { return Number(n.value); }), text: f.querySelector(".other").value };
       });
       if (picks.some(function (p) { return !p.options.length && !p.text.trim(); })) { say("Answer every question first.", "bad"); return; }
-      act(function () { return api.answer(d.id, a.requestId, picks); }, "Answer sent");
+      act(function () { return api.answer(d.id, a.requestId, picks); }, "Answer sent", a.requestId);
     }, true);
     return null;
   }
   function renderAsk(d) {
-    var box = $("ask"), a = d.ask, id = a ? a.requestId : d.item ? d.item.key : "";
+    var box = $("ask"), a = d.ask, now = a ? a.requestId : "", id = a ? now : d.item ? d.item.key : "";
+    if (askReq && now !== askReq && askReq !== mine) {
+      if (now) { settled(box, d, now); return; }
+      say("This request was answered or withdrawn elsewhere.");
+    }
+    askReq = now;
     if (id === askId && box.firstChild && box.getAttribute("data-shape") === shape(d)) { guard(box); return; }
     if (id !== askId) askAt = Date.now();
     askId = id;
@@ -172,13 +183,17 @@
       else acts.appendChild(button("Open session", openSession, true));
     } else if (a.kind === "permission") {
       card.appendChild(el("div", "ask", a.title || "Claude asks to use " + a.tool));
-      if (a.title) card.appendChild(el("div", "note", "Tool: " + a.tool));
+      if (a.title || a.name !== a.tool) card.appendChild(el("div", "note", "Tool: " + a.name));
       a.fields.forEach(function (f) { card.appendChild(field(f.name, f.text)); });
       if (a.reason) card.appendChild(el("div", "note", a.reason));
       if (a.cut) card.appendChild(el("div", "note bad", "The request is too long to show in full here."));
       if (!a.canAnswer) card.appendChild(el("div", "note", "This request can only be allowed in the session."));
-      if (a.canDeny) acts.appendChild(answerButton("Deny", function () { act(function () { return api.deny(d.id, a.requestId); }, "Answer sent"); }));
-      if (a.canAnswer) acts.appendChild(answerButton("Allow once", function () { act(function () { return api.allow(d.id, a.requestId); }, "Answer sent"); }, true));
+      if (a.canDeny) acts.appendChild(answerButton("Deny", function () { act(function () { return api.deny(d.id, a.requestId); }, "Answer sent", a.requestId); }));
+      if (a.canAnswer) {
+        var hint = el("div", "note", "Scroll to the end of the request to allow it."); hint.setAttribute("data-unread", ""); card.appendChild(hint);
+        var allow = answerButton("Allow once", function () { if (unread()) { guard(box); return; } act(function () { return api.allow(d.id, a.requestId); }, "Answer sent", a.requestId); }, true);
+        allow.setAttribute("data-allow", ""); acts.appendChild(allow);
+      }
       else acts.appendChild(button("Open session", openSession, true));
     } else if (a.kind === "plan") {
       card.appendChild(el("div", "ask", "Claude has a plan ready."));
@@ -192,6 +207,15 @@
     if (d.more) card.appendChild(el("div", "note", d.more === 1 ? "1 more request waits after this one." : d.more + " more requests wait after this one."));
     card.appendChild(acts); box.appendChild(card);
     guard(box);
+  }
+  // The request on screen went away without an answer from here: the next one must not slide under the pointer.
+  function settled(box, d, now) {
+    if (askId === "settled:" + now) return;
+    askId = "settled:" + now;
+    var card = el("div", "card"), acts = el("div", "acts");
+    card.appendChild(el("div", "ask", "This request was answered or withdrawn elsewhere."));
+    acts.appendChild(button("Show next request", function () { askReq = ""; renderAsk(current || d); }, true));
+    card.appendChild(acts); box.textContent = ""; box.appendChild(card);
   }
   function shape(d) { return JSON.stringify([d.ask, d.more, d.canResume, d.error, d.item && d.item.kind]); }
   function renderHead(d) {
@@ -219,8 +243,9 @@
   function next() { var i = items.filter(function (x) { return !x.later && x.id !== selected; })[0]; return i ? i.id : ""; }
 
   function say(text, cls) { $("status").textContent = text; $("status").className = cls || ""; }
-  function act(fn, done) {
+  function act(fn, done, requestId) {
     if (busy) return Promise.resolve(false);
+    if (requestId) mine = requestId;
     var id = selected;
     busy = true; guard($("ask")); $("send").disabled = true; say("Sending");
     return call(fn).then(function (r) {
@@ -244,12 +269,12 @@
   }
   function select(id) {
     if (selected) drafts[selected] = $("text").value;
-    var mine = ++token;
-    selected = id; askId = ""; $("ask").textContent = "";
+    var turn = ++token;
+    selected = id; askId = ""; askReq = ""; mine = ""; $("ask").textContent = "";
     say(""); $("text").value = drafts[id] || "";
     renderList();
     call(function () { return api.select(id); }).then(function (d) {
-      if (mine !== token) return;
+      if (turn !== token) return;
       if (!d.ok) { selected = ""; renderList(); $("none").textContent = d.error || ""; return; }
       render(d, true);
     });
@@ -281,6 +306,11 @@
   api.onList(function (m) { if (m && typeof m === "object") setItems(m.items); });
   api.onDetail(function (d) { if (d && d.ok && d.id === selected) render(d, false); });
   window.__cdbPageShell(api);
+  api.onShown(function () {
+    askAt = Date.now();
+    if (document.activeElement && document.activeElement.hasAttribute("data-answer")) document.activeElement.blur();
+    guard($("ask"));
+  });
   renderList();
   call(api.list).then(function (r) { if (r.ok) setItems(r.items); else { loaded = true; renderList(); } });
   setInterval(renderList, 60000);

@@ -33,8 +33,8 @@ Patch: [`add_feature_needs_you.nim`](../patches/community/add_feature_needs_you.
 **Allow once** is not offered for every request:
 
 - It follows Anthropic's own rule for the Allow button on desktop notifications. A request that the app wants answered on its card shows **Open session** instead.
-- It is limited to `Bash`, `Read`, `Edit`, `Write`, `NotebookEdit`, `Glob`, `Grep`, `WebFetch`, `WebSearch` and connector tools. Computer Use, browser, network-sandbox and plan requests are answered in the session.
-- The page shows the complete input of the request. An input over 64 KB is cut, and then only **Deny** and **Open session** are offered. Hidden and direction-changing characters are written out (`\u202e`), so a command cannot look like a different one.
+- It is limited to `Bash`, `Read`, `Edit`, `Write`, `NotebookEdit`, `Glob`, `Grep`, `WebFetch`, `WebSearch` and connector tools. The app's own servers for artifacts, Cowork and project settings, Computer Use, browser, network-sandbox and plan requests are answered in the session.
+- The page shows the complete input of the request. An input over 64 KB is cut, and then only **Deny** and **Open session** are offered. Hidden and direction-changing characters are written out (`\u202e`), so a command cannot look like a different one. When the input is longer than its box, **Allow once** stays inactive until you scrolled to the end.
 - There is no "Always allow": upstream applies all of a request's suggestions at once, which can include a change of the permission mode.
 
 The page reports an answer as sent only after the app has closed the request. If the request was answered elsewhere in the meantime, nothing is sent and the page says so. Buttons under a request stay inactive for 0.4 s after it appears, so a click meant for the previous request does not answer the next one. <kbd>Enter</kbd> in the reply box sends the reply and never approves anything.
@@ -49,7 +49,7 @@ The page reports an answer as sent only after the app has closed the request. If
 
 `cdb-needs-you-state.json` in the profile's folder (`~/.config/Claude`, mode 0600) keeps session ids and times: when a session was seen, marked as read or put off. It holds no titles, messages or commands, and switching the inbox off deletes it. `logs/claude-patches.log` gets `[cdb-needs-you]` lines with session ids and results, never message or command text.
 
-The page is a local file in its own view, without network access. claude.ai can open and close it and set its size, but cannot read the list or answer a request.
+The page is a local file in its own view, without network access. claude.ai can open and close it, set its size and colors, and gets the number for the counter, but it cannot read the list or answer a request through this page. An answer that comes within 0.4 s after the page was opened or moved is refused, and the page is never transparent, also with a backdrop theme.
 
 ## Switch in the config file
 

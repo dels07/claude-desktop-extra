@@ -26,7 +26,7 @@
   function create(deps) {
     var log = deps.log || function () {};
     var DIR = deps.dir, PARTITION = deps.dir, NAME = deps.name, self = null;
-    var view = null, host = null, claude = null, shown = false, written = false, watched = null, refitTimer = null, fullCover = null;
+    var view = null, host = null, claude = null, shown = false, written = false, watched = null, refitTimer = null, fullCover = null, movedAt = 0, lastBounds = "";
 
     function same(a, b) { try { return !!a && !!b && !a.isDestroyed() && !b.isDestroyed() && a.id === b.id; } catch (e) { return false; } }
     function hostOf(wc) {
@@ -126,7 +126,9 @@
       var w = Math.max(0, Math.floor((rect.x + rect.width) * zoom) - x), h = Math.max(0, Math.floor((rect.y + rect.height) * zoom) - y);
       w = Math.min(w, Math.max(0, vb.width - x));
       h = Math.min(h, Math.max(0, vb.height - y));
-      view.setBounds({ x: vb.x + x, y: vb.y + y, width: w, height: h });
+      var b = { x: vb.x + x, y: vb.y + y, width: w, height: h };
+      if (JSON.stringify(b) !== lastBounds) { lastBounds = JSON.stringify(b); movedAt = Date.now(); }
+      view.setBounds(b);
       var full = rect.x < 1;
       if (full !== fullCover) {
         fullCover = full;
@@ -187,6 +189,7 @@
       h.win.contentView.addChildView(view);
       watch(h);
       place(rect);
+      if (!shown) movedAt = Date.now();
       view.setVisible(true);
       shown = true;
       try { view.webContents.focus(); } catch (e) {}
@@ -235,6 +238,7 @@
     self = {
       hostOf: hostOf, open: open, bounds: bounds, close: close, destroy: destroy,
       isOpen: function () { return shown; },
+      steadyFor: function () { return shown ? Date.now() - movedAt : 0; },
       isFullCover: function () { return fullCover === true; },
       isPage: function (wc) { return !!view && same(view.webContents, wc); },
       pageContents: function () { return view && !view.webContents.isDestroyed() ? view.webContents : null; },

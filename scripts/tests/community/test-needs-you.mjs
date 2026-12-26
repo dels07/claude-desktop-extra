@@ -95,6 +95,26 @@ try {
   });
 
   const storeAt = (dir) => { fs.mkdirSync(dir, { recursive: true }); return load(["needs_you_store.js"]).__cdbNeedsYouStoreFactory({ fs, path, userData: () => dir }); };
+  await test("no Allow for the app's own servers, as in upstream's notifications; other servers keep it", () => {
+    const can = (toolName) => plain(R.askView(ask({ toolName, input: { a: 1 } }), false, false)).canAnswer;
+    for (const n of ["mcp__claude-artifacts__delete_artifact", "mcp__claude-artifacts__publish_version", "mcp__cowork__allow_cowork_file_delete", "mcp__session_info__update_project_settings", "mcp__a b__c"]) assert.equal(can(n), false, n);
+    for (const n of ["mcp__github__get_issue", "mcp__claude-artifacts-x__get"]) assert.equal(can(n), true, n);
+  });
+  await test("a server cannot take another server's name: split at the last __, and the raw name goes along", () => {
+    const v = plain(R.askView(ask({ toolName: "mcp__github__issues__create_issue", input: {} }), false, false));
+    assert.match(v.tool, /github__issues|github issues/); assert.ok(!/\(github\)/.test(v.tool), v.tool); assert.equal(v.name, "mcp__github__issues__create_issue");
+  });
+  await test("whatever is cut takes Allow away; look-alike spaces show in a command, not in a question", () => {
+    for (const o of [{ input: { ["k".repeat(201)]: "x" } }, { blockedPath: "/" + "p".repeat(4096) }]) { const v = plain(R.askView(ask(o), false, false)); assert.deepEqual([v.cut, v.canAnswer], [true, false]); }
+    for (const c of ["\u034f", "\u2800", "\u00a0", "\u202f", "\u3000", "\u{1d173}", "\u{1bca0}"]) assert.match(plain(R.askView(ask({ input: { command: "a" + c + "b" } }), false, false)).fields[0].text, /^a(\\u[0-9a-f]{4})+b$/);
+    const q = (label) => ask({ toolName: "AskUserQuestion", input: { questions: [{ question: "Prix\u202f?", header: "", multiSelect: false, options: [{ label, description: "" }, { label: "B", description: "" }] }] } });
+    const v = plain(R.askView(q("\u26a0\ufe0f Oui"), false, false)); assert.equal(v.questions[0].question, "Prix\u202f?"); assert.equal(v.questions[0].options[0].label, "\u26a0 Oui");
+    assert.equal(R.questionRule(q("x".repeat(501)), false), false);
+  });
+  await test("a tool named like an object property does not break the messages", () => {
+    const use = (name, id) => [{ type: "assistant", message: { content: [{ type: "tool_use", id, name, input: {} }] } }, { type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] } }];
+    for (const n of ["constructor", "__proto__", "toString"]) assert.equal(plain(M.reduce(use(n, "t1"), R.visible)).length, 1, n);
+  });
   await test("store: off by default, .jsonc locks, times survive a restart in a 0600 file without any text, reset removes it", () => {
     const dir = path.join(temp, "store"), s = storeAt(dir), conf = path.join(dir, "claude-desktop-extra.json"), file = path.join(dir, "cdb-needs-you-state.json");
     assert.deepEqual(plain(s.prefRead()), { enabled: false, locked: false });

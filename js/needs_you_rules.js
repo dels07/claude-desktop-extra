@@ -3,19 +3,23 @@
   if (typeof process === "undefined" || process.platform !== "linux") return;
   var PROMPTS = ["pendingRefusalFallbackPrompt", "pendingAutoModeServerFallbackPrompt", "pendingSendToProjectRemoteControlOffer", "pendingLanyardConsent", "pendingViolinBowPrompt", "pendingCwdTrustPrompt"];
   var ALLOW_TOOLS = ["Bash", "Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "WebFetch", "WebSearch"];
+  // The app's own servers: upstream's notifications give none of their risky tools an Allow button.
+  var APP_SERVERS = /^mcp__(?:claude-artifacts|cowork|session_info)(?:__|$)/;
   var APP_ASK_SOURCES = ["ship_local_put_up", "chat_memory_read", "chat_memory_confirm", "second_row_ask", "refusal_fallback_preference"];
   var WAITING = ["permission", "question", "plan", "app", "reply"];
   // Bidirectional and zero-width characters can make a command read differently from what runs.
-  var HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb]|\udb40[\udc00-\udfff]/g;
+  var HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb]|\udb40[\udc00-\udfff]|\ud834[\udd73-\udd7a]|\ud82f[\udca0-\udca3]/g;
+  var SPACES = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
   var MAX_INPUT = 65536;
 
   function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
   function text(v, max) { return typeof v === "string" ? v.slice(0, max) : ""; }
-  function visible(s) {
-    return String(s).replace(HIDDEN, function (c) {
-      return c.split("").map(function (u) { return "\\u" + ("000" + u.charCodeAt(0).toString(16)).slice(-4); }).join("");
-    });
-  }
+  function code(c) { return c.split("").map(function (u) { return "\\u" + ("000" + u.charCodeAt(0).toString(16)).slice(-4); }).join(""); }
+  function visible(s) { return String(s).replace(HIDDEN, code); }
+  // For what an answer approves or says: spaces that only look like a space show too.
+  function exact(s) { return visible(s).replace(SPACES, code); }
+  // Questions are prose: the emoji style mark and typographic spaces are normal there.
+  function prose(s) { return visible(String(s).replace(/\ufe0f/g, "")); }
   // Titles and labels drop those characters instead: emoji carry harmless ones.
   function label(s) { return String(s).replace(HIDDEN, "").trim(); }
   function base(p) { return String(p || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || ""; }
@@ -48,8 +52,8 @@
 
   var REASONS = { question: "Has a question", plan: "Plan to approve", app: "Needs an answer in the app", reply: "Waits for your reply", stopped: "Stopped with an error", finished: "Finished" };
   function toolLabel(tool) {
-    var m = /^mcp__(.+?)__(.+)$/.exec(tool);
-    return m ? m[2].replace(/_/g, " ") + " (" + m[1].replace(/_/g, " ") + ")" : tool;
+    var m = /^mcp__(.+)__(.+)$/.exec(tool);
+    return m ? m[2].replace(/_+/g, " ") + " (" + m[1].replace(/_+/g, " ") + ")" : tool;
   }
 
   // marks: { since, read, seen, later: { until, key } } for this session; asked: requestId -> time it was first seen.
@@ -79,7 +83,8 @@
   function allowRule(e, cardOnly) {
     if (cardOnly !== false || !isObj(e) || typeof e.toolName !== "string") return false;
     if (e.noAllowOnNotification === true || e.requiresUserInteraction === true || e.defaultToNo === true || e.onlyOnCard === true) return false;
-    var mcp = e.toolName.indexOf("mcp__") === 0;
+    var mcp = /^mcp__[A-Za-z0-9_.-]{1,250}$/.test(e.toolName);
+    if (APP_SERVERS.test(e.toolName)) return false;
     if (mcp && e.reasonFromApp !== true && e.decisionReason) return false;
     return mcp || ALLOW_TOOLS.indexOf(e.toolName) >= 0;
   }
@@ -91,7 +96,7 @@
     return qs.every(function (q) {
       if (!isObj(q) || typeof q.question !== "string" || !q.question || q.question.length > 4000 || seen["q:" + q.question]) return false;
       seen["q:" + q.question] = true;
-      return Array.isArray(q.options) && q.options.length <= 20 && q.options.every(function (o) { return isObj(o) && typeof o.label === "string" && o.label !== ""; });
+      return Array.isArray(q.options) && q.options.length <= 20 && q.options.every(function (o) { return isObj(o) && typeof o.label === "string" && o.label !== "" && o.label.length <= 500 && String(o.description || "").length <= 2000; });
     });
   }
 
@@ -102,34 +107,36 @@
       var v = input[k], s;
       try { s = typeof v === "string" ? v : JSON.stringify(v, null, 2); } catch (e) { cut = true; return; }
       if (s === undefined) return;
-      s = visible(s);
+      s = exact(s);
+      if (k.length > 200) cut = true;
       if (s.length + k.length > left) { cut = true; s = s.slice(0, Math.max(0, left - k.length)); }
       left = Math.max(0, left - s.length - k.length);
-      if (s || !cut) out.push({ name: visible(k).slice(0, 200), text: s });
+      if (s || !cut) out.push({ name: exact(k.slice(0, 200)), text: s });
     });
     return { fields: out, cut: cut };
   }
 
   // What the page shows for the oldest pending request. canAnswer false means: Open session.
   function askView(e, cardOnly, remote) {
-    var kind = askKind(e), out = { requestId: e.requestId, kind: kind, tool: label(toolLabel(text(e.toolName, 120))), canAnswer: false, canDeny: false };
+    var kind = askKind(e), out = { requestId: e.requestId, kind: kind, tool: label(toolLabel(text(e.toolName, 300))), name: exact(text(e.toolName, 300)), canAnswer: false, canDeny: false };
     if (kind === "plan") { out.plan = visible(text(isObj(e.input) ? e.input.plan : "", MAX_INPUT)); return out; }
     if (kind === "question") {
       var qs = isObj(e.input) && Array.isArray(e.input.questions) ? e.input.questions.filter(isObj).slice(0, 8) : [];
       out.questions = qs.map(function (q) {
-        return { question: visible(text(q.question, 4000)), multi: q.multiSelect === true,
-          options: (Array.isArray(q.options) ? q.options : []).filter(isObj).slice(0, 20).map(function (o) { return { label: label(text(o.label, 500)), help: visible(text(o.description, 2000)) }; }) };
+        return { question: prose(text(q.question, 4000)), multi: q.multiSelect === true,
+          options: (Array.isArray(q.options) ? q.options : []).filter(isObj).slice(0, 20).map(function (o) { return { label: prose(text(o.label, 500)), help: prose(text(o.description, 2000)) }; }) };
       });
       out.canAnswer = !remote && questionRule(e, cardOnly);
       return out;
     }
     var shown = fieldsOf(e.input);
-    out.fields = shown.fields; out.cut = shown.cut;
-    out.reason = visible(text(e.decisionReason, 1000));
+    out.fields = shown.fields;
+    out.cut = shown.cut || String(e.decisionReason || "").length > 1000 || String(e.blockedPath || "").length > 4096;
+    out.reason = prose(text(e.decisionReason, 1000));
     out.title = label(text(e.title, 300));
-    if (typeof e.blockedPath === "string" && e.blockedPath) out.fields.push({ name: "blocked path", text: visible(e.blockedPath.slice(0, 4096)) });
+    if (typeof e.blockedPath === "string" && e.blockedPath) out.fields.push({ name: "blocked path", text: exact(e.blockedPath.slice(0, 4096)) });
     out.canDeny = !remote;
-    out.canAnswer = !remote && !shown.cut && allowRule(e, cardOnly);
+    out.canAnswer = !remote && !out.cut && allowRule(e, cardOnly);
     return out;
   }
 

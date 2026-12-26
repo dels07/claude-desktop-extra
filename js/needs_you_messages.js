@@ -12,7 +12,7 @@
   function summary(tools) {
     var seen = Object.create(null), order = [];
     tools.forEach(function (t, i) {
-      var k = t.denied ? "denied" : KINDS[t.name] || "other", input = isObj(t.input) ? t.input : {}, file = input.file_path || input.notebook_path;
+      var k = t.denied ? "denied" : (Object.prototype.hasOwnProperty.call(KINDS, t.name) ? KINDS[t.name] : "other"), input = isObj(t.input) ? t.input : {}, file = input.file_path || input.notebook_path;
       if (!seen[k]) { seen[k] = Object.create(null); order.push(k); }
       seen[k][(k === "edit" || k === "read") && typeof file === "string" ? "f" + file : "i" + i] = true;
     });

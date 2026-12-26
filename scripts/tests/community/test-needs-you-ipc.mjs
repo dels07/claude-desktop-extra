@@ -124,6 +124,8 @@ try {
     const d = await w.call("cdb-needs-you:select", w.page, { id: "a" });
     assert.equal(d.ask.canAnswer, true); assert.deepEqual(d.ask.fields, [{ name: "command", text: "echo top-secret" }]); assert.deepEqual(d.messages, [{ role: "you", text: "hello" }]); assert.equal(d.hasMore, true);
     assert.deepEqual(w.calls[0], ["tail", "a", 60]);
+    assert.match((await w.call("cdb-needs-you:answer", w.page, { id: "a", requestId: "r1", choice: "allow" })).error, /just moved/); assert.ok(!w.calls.some((c) => c[0] === "respond"));
+    await sleep(420);
     assert.deepEqual(await w.call("cdb-needs-you:answer", w.page, { id: "a", requestId: "r1", choice: "allow" }), { ok: true });
     assert.deepEqual(w.calls[1].slice(0, 3), ["respond", "r1", "once"]);
     w.mgr.list = [sess("a", { isRunning: true })]; assert.deepEqual(await w.kinds(), {});
@@ -131,6 +133,14 @@ try {
     assert.equal(again.gone, true); assert.equal(w.calls.filter((c) => c[0] === "respond").length, 1);
     await w.call("cdb-needs-you:reply", w.page, { id: "a", text: "private words" });
     assert.ok(!/top-secret|private words|hello/.test(w.diags.join("\n"))); assert.ok(w.diags.some((m) => m === "[cdb-needs-you] answer a allow: closed"));
+  });
+  await test("claude.ai cannot move or reopen the page under a click: every open and every new place restarts the wait, the same place does not", async () => {
+    const w = world("steady", { state: OLD, sessions: [sess("a", { isRunning: true, pendingToolPermissions: [ask()] })] }); await w.open(); await w.items();
+    const go = async () => (await w.call("cdb-needs-you:answer", w.page, { id: "a", requestId: "r1", choice: "deny" })).ok;
+    await sleep(420); await w.call("cdb-needs-you:bounds", w.claude, { ...RECT, x: 300, width: 900 }); assert.equal(await go(), false, "moved");
+    await w.call("cdb-needs-you:close", w.claude); await sleep(420); assert.equal(await go(), false, "closed");
+    w.page.sent.length = 0; await w.open(); assert.ok(w.page.sent.some((s) => s[0] === "cdb-needs-you:shown")); assert.equal(await go(), false, "just opened");
+    await sleep(420); await w.call("cdb-needs-you:bounds", w.claude, RECT); assert.equal(await go(), true, "same place");
   });
   await test("live: a request adds the item and the badge, a new request elsewhere is pushed to the list only (criterion 5)", async () => {
     const w = world("live", { state: OLD, sessions: [sess("a", { isRunning: true, pendingToolPermissions: [ask()] }), sess("b", { isRunning: true })] }); await w.open(); await w.items();

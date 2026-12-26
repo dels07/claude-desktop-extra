@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("cdbNeedsYou", {
   read: (sessionId, key) => ipcRenderer.invoke("cdb-needs-you:read", { ...id(sessionId), key: String(key || "") }),
   openSession: (sessionId) => ipcRenderer.invoke("cdb-needs-you:open-session", id(sessionId)),
   openExternal: (url) => ipcRenderer.invoke("cdb-needs-you:open-external", { url: String(url || "") }),
+  onShown: (fn) => on("cdb-needs-you:shown", fn),
   hide: () => ipcRenderer.invoke("cdb-needs-you:hide"),
   cover: () => ipcRenderer.invoke("cdb-needs-you:cover"),
   onCover: (fn) => on("cdb-needs-you:cover", (full) => { if (typeof full === "boolean") fn(full); }),

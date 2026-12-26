@@ -8,7 +8,7 @@
   var _fs = require("fs"), _path = require("path"), _crypto = require("crypto");
   var SOURCES = { html: "__CDB_NEEDS_YOU_PAGE_HTML__", scripts: ["__CDB_NEEDS_YOU_PAGE_JS__"], preload: "__CDB_NEEDS_YOU_PRELOAD__" };
   var WEB_SRC = "__CDB_NEEDS_YOU_WEB_SRC__";
-  var PREF_TTL_MS = 1000, PUSH_MS = 250, DETAIL_MS = 400, TAIL = 60, RETRY_MS = 5000, RETRIES = 24;
+  var PREF_TTL_MS = 1000, PUSH_MS = 250, DETAIL_MS = 400, TAIL = 60, STEADY_MS = 400, RETRY_MS = 5000, RETRIES = 24;
   var SESSION_ROUTE = /^\/(?:epitaxy|code)\/([^/?#]+)\/?$/;
 
   var logQueue = [];
@@ -38,7 +38,7 @@
   var host = globalThis.__cdbOverlayHostFactory({ electron: _e, fs: _fs, path: _path, crypto: _crypto, userData: userData, sources: SOURCES, log: log, enabled: enabled,
     channel: "cdb-needs-you", dir: "cdb-needs-you", file: "inbox.html", name: "Needs you", webGlobal: "__cdbNeedsYouWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, rowAttr: "data-cdb-needs-you-row", openAttr: "data-cdb-needs-you-open",
     offMessage: "The Needs you inbox is switched off.",
-    onOpen: function () { lastList = ""; readAll(); if (selected) detailSoon(); },
+    onOpen: function () { var page = view.pageContents(); if (page) try { page.send("cdb-needs-you:shown"); } catch (e) {} lastList = ""; readAll(); if (selected) detailSoon(); },
     onInjected: function () { lastBadge = -1; readAll(); }, onRoute: noteSeen, onCovered: function (on) { if (on) leaveSeen(); else noteSeen(); }, onReady: function () { if (enabled()) start(false); else store.reset(); } });
   var view = host.view;
 
@@ -228,7 +228,11 @@
       selected = id;
       return detail(id).then(function (d) { if (id === selected) lastDetail = JSON.stringify(d); return d; });
     },
-    "cdb-needs-you:answer": function (ev, a) { return idOf(a) ? answers.answer(a) : bad("session"); },
+    "cdb-needs-you:answer": function (ev, a) {
+      // claude.ai opens and places this page: a click right after that may have been meant for what was there before.
+      if (view.steadyFor() < STEADY_MS) return { ok: false, error: "The page has just moved. Nothing was sent, press the button again." };
+      return idOf(a) ? answers.answer(a) : bad("session");
+    },
     "cdb-needs-you:reply": function (ev, a) { return idOf(a) ? answers.send(a.id, a.text) : bad("session"); },
     "cdb-needs-you:resume": function (ev, a) { return idOf(a) && records.get(a.id).error ? answers.resume(a.id) : bad("session"); },
     "cdb-needs-you:later": function (ev, a) { return mark(a, function (id, it) { store.later(id, a.off === true ? "" : it.key, Date.now()); }); },

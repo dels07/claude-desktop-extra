@@ -24,7 +24,9 @@
   font: 14px/20px var(--page-host-font, system-ui, sans-serif);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+html, body { margin: 0; height: 100%; color: var(--fg); }
+html { background: var(--fb-bg); }
+body { background: var(--bg); }
 [hidden] { display: none !important; }
 svg { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 button, input, textarea { font: inherit; color: inherit; }
@@ -93,7 +95,6 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 #reply:focus-within { box-shadow: var(--cds-focus-shadow, 0 0 0 2px var(--accent)); }
 .note { color: var(--muted); font-size: 13px; }
 @media (max-width: 719px) { main { flex-direction: column; } #list { flex: 0 1 40%; min-width: 0; } #pane { flex: 1 1 60%; min-height: 0; border-left: 0; border-top: 1px solid var(--line); } }
-:root[data-see-through="1"], :root[data-see-through="1"] body, :root[data-see-through="1"] header { background: transparent; }
 </style>
 </head>
 <body>

@@ -13,7 +13,7 @@ Patch: [`add_feature_needs_you.nim`](../patches/community/add_feature_needs_you.
 | **Finished** | its last turn ended and you have not had it on screen since |
 | **Later** | you pressed **Later** on it |
 
-- The counter on the row is the number of sessions in **Waiting for you**.
+- The counter on the row is the number of sessions in **Waiting for you** and **Stopped**. In those two the longest wait stands first, in **Finished** the newest.
 - Archived sessions and sessions that still work are not listed. Scheduled and side sessions are listed when they wait or stop, not when they finish.
 - A finished session leaves the list once it was on screen in a window that has the focus. **Mark as read** does the same by hand, also for a stopped session or one that asks for input. A pending request cannot be marked as read.
 - **Later** hides a session for one hour. It comes back early when it asks something new.
@@ -36,6 +36,8 @@ Patch: [`add_feature_needs_you.nim`](../patches/community/add_feature_needs_you.
 - It is limited to `Bash`, `Read`, `Edit`, `Write`, `NotebookEdit`, `Glob`, `Grep`, `WebFetch`, `WebSearch` and connector tools. The app's own servers for artifacts, Cowork and project settings, Computer Use, browser, network-sandbox and plan requests are answered in the session.
 - The page shows the complete input of the request. An input over 64 KB is cut, and then only **Deny** and **Open session** are offered. Hidden and direction-changing characters are written out (`\u202e`), so a command cannot look like a different one. When the input is longer than its box, **Allow once** stays inactive until you scrolled to the end.
 - There is no "Always allow": upstream applies all of a request's suggestions at once, which can include a change of the permission mode.
+
+While Computer Use controls the screen, only **Deny** is sent, because the click could be its own.
 
 The page reports an answer as sent only after the app has closed the request. If the request was answered elsewhere in the meantime, nothing is sent and the page says so. Buttons under a request stay inactive for 0.4 s after it appears, so a click meant for the previous request does not answer the next one. <kbd>Enter</kbd> in the reply box sends the reply and never approves anything.
 

@@ -52,7 +52,7 @@ const pageProbe = `
   var named = function (n) { return calls.filter(function (c) { return c[0] === n; }); };
   await wait(50);
   ok(all("#list h2").map(function (h) { return h.textContent; }).join("|") === "Waiting for you|Stopped|Finished", "sections in order");
-  ok($("#summary").textContent === "2 sessions wait for you" && $(".row .name").textContent === "Fix <b>login</b>" && !$(".row b"), "summary counts waiting sessions; a title is text only");
+  ok($("#summary").textContent === "3 sessions wait for you" && $(".row .name").textContent === "Fix <b>login</b>" && !$(".row b"), "summary counts waiting sessions; a title is text only");
   ok($("#foot").hidden && !$("#none").hidden, "nothing is selected by itself");
   all(".row")[0].click(); await wait(20);
   ok($(".row[aria-current]").getAttribute("data-id") === "a" && $("#ask .ask").textContent === "Claude asks to use Bash" && $("#ask pre").textContent === "rm -rf <x>", "the request and its input are shown as text");
@@ -85,6 +85,7 @@ const pageProbe = `
   ok($("#text").value === "" && all("#ask fieldset").length === 2 && !btn("Allow once"), "a question shows its options, no Allow");
   await wait(450); btn("Send answer").click(); await wait(5); ok(!named("answer").length && /every question/.test($("#status").textContent), "an incomplete answer is not sent");
   var radios = all("#ask input[type=radio]"); radios[1].click(); var other = all("#ask .other"); other[0].value = "Green"; other[0].dispatchEvent(new Event("input")); ok(!radios[1].checked, "typing clears the single choice"); radios[1].click(); ok(other[0].value === "", "and the reverse");
+  onDetail(Object.assign({}, details.q, { more: 1 })); ok(radios[1].checked && all("#ask input[type=radio]")[1] === radios[1] && /1 more request waits/.test($("#ask").textContent), "a second request keeps a half-filled answer");
   all("#ask input[type=checkbox]").forEach(function (c) { c.click(); }); reply = { ok: false, error: "This request is no longer waiting. Nothing was sent." };
   btn("Send answer").click(); await wait(20); ok(JSON.stringify(named("answer")[0]) === JSON.stringify(["answer", "q", "q1", [{ options: [1], text: "" }, { options: [0, 1], text: "" }]]), "picks are sent as positions");
   ok(/no longer waiting/.test($("#status").textContent) && $("#status").className === "bad", "a refusal is shown"); reply = { ok: true };

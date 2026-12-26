@@ -50,7 +50,7 @@
       list.forEach(function (i) { sec.appendChild(row(i)); });
       box.appendChild(sec);
     });
-    var wait = shown.filter(function (i) { return i.section === "waiting"; }).length;
+    var wait = shown.filter(function (i) { return i.section !== "finished"; }).length;
     $("summary").textContent = !loaded ? "" : wait === 1 ? "1 session waits for you" : wait + " sessions wait for you";
     if (!items.length) {
       var e = el("div", "empty"); e.appendChild(el("strong", "", loaded ? "Nothing needs you" : "Loading sessions"));
@@ -169,7 +169,7 @@
       say("This request was answered or withdrawn elsewhere.");
     }
     askReq = now;
-    if (id === askId && box.firstChild && box.getAttribute("data-shape") === shape(d)) { guard(box); return; }
+    if (id === askId && box.firstChild && box.getAttribute("data-shape") === shape(d)) { waits(box, d); guard(box); return; }
     if (id !== askId) askAt = Date.now();
     askId = id;
     box.setAttribute("data-shape", shape(d));
@@ -204,8 +204,9 @@
       if (!send) card.appendChild(el("div", "note", "This question can only be answered in the session."));
       acts.appendChild(send || button("Open session", openSession, true));
     }
-    if (d.more) card.appendChild(el("div", "note", d.more === 1 ? "1 more request waits after this one." : d.more + " more requests wait after this one."));
+    var more = el("div", "note"); more.setAttribute("data-more", ""); card.appendChild(more);
     card.appendChild(acts); box.appendChild(card);
+    waits(box, d);
     guard(box);
   }
   // The request on screen went away without an answer from here: the next one must not slide under the pointer.
@@ -217,7 +218,12 @@
     acts.appendChild(button("Show next request", function () { askReq = ""; renderAsk(current || d); }, true));
     card.appendChild(acts); box.textContent = ""; box.appendChild(card);
   }
-  function shape(d) { return JSON.stringify([d.ask, d.more, d.canResume, d.error, d.item && d.item.kind]); }
+  // Not part of the shape: a second request must not wipe a half-filled answer.
+  function waits(box, d) {
+    var n = box.querySelector("[data-more]");
+    if (n) { n.hidden = !d.more; n.textContent = !d.more ? "" : d.more === 1 ? "1 more request waits after this one." : d.more + " more requests wait after this one."; }
+  }
+  function shape(d) { return JSON.stringify([d.ask, d.canResume, d.error, d.item && d.item.kind]); }
   function renderHead(d) {
     var box = $("head"), where = el("div", "where"), it = d.item;
     box.textContent = "";
@@ -259,7 +265,7 @@
   function quiet(fn, leave) {
     call(fn).then(function (r) {
       if (!r.ok) { say(r.error || "It did not work.", "bad"); refresh(); return; }
-      if (leave) { selected = ""; current = null; api.select(""); renderList(); } else refresh();
+      if (leave) { drafts[selected] = $("text").value; selected = ""; current = null; api.select(""); renderList(); } else refresh();
     });
   }
   function openSession() { var id = selected; call(function () { return api.openSession(id); }).then(function (r) { if (!r.ok) say(r.error, "bad"); }); }

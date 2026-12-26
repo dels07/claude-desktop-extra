@@ -18,8 +18,8 @@
   function visible(s) { return String(s).replace(HIDDEN, code); }
   // For what an answer approves or says: spaces that only look like a space show too.
   function exact(s) { return visible(s).replace(SPACES, code); }
-  // Questions are prose: the emoji style mark and typographic spaces are normal there.
-  function prose(s) { return visible(String(s).replace(/\ufe0f/g, "")); }
+  // For messages and questions: emoji and some scripts need the style mark and the two joiners.
+  function prose(s) { return String(s).replace(/\ufe0f/g, "").replace(HIDDEN, function (c) { return c === "\u200c" || c === "\u200d" ? c : code(c); }); }
   // Titles and labels drop those characters instead: emoji carry harmless ones.
   function label(s) { return String(s).replace(HIDDEN, "").trim(); }
   function base(p) { return String(p || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || ""; }
@@ -59,8 +59,8 @@
   // marks: { since, read, seen, later: { until, key } } for this session; asked: requestId -> time it was first seen.
   function itemOf(rec, marks, asked, now) {
     if (!rec || rec.archived) return null;
-    var kind = "", key = "", at = rec.edge, first = rec.pending[0];
-    if (first) { kind = first.kind; key = "ask:" + first.requestId; at = asked[first.requestId] || rec.edge; }
+    var kind = "", key = "", at = rec.edge, first = rec.pending[0], newest = rec.pending[rec.pending.length - 1];
+    if (first) { kind = first.kind; key = "ask:" + newest.requestId; at = asked[first.requestId] || rec.edge; }
     else if (rec.prompt) { kind = "app"; key = "app:" + rec.edge; }
     else if (rec.running || !rec.started) return null;
     else {
@@ -119,7 +119,7 @@
   // What the page shows for the oldest pending request. canAnswer false means: Open session.
   function askView(e, cardOnly, remote) {
     var kind = askKind(e), out = { requestId: e.requestId, kind: kind, tool: label(toolLabel(text(e.toolName, 300))), name: exact(text(e.toolName, 300)), canAnswer: false, canDeny: false };
-    if (kind === "plan") { out.plan = visible(text(isObj(e.input) ? e.input.plan : "", MAX_INPUT)); return out; }
+    if (kind === "plan") { out.plan = prose(text(isObj(e.input) ? e.input.plan : "", MAX_INPUT)); return out; }
     if (kind === "question") {
       var qs = isObj(e.input) && Array.isArray(e.input.questions) ? e.input.questions.filter(isObj).slice(0, 8) : [];
       out.questions = qs.map(function (q) {
@@ -140,5 +140,5 @@
     return out;
   }
 
-  globalThis.__cdbNeedsYouRules = { slim: slim, itemOf: itemOf, pendingOf: pendingOf, askKind: askKind, allowRule: allowRule, questionRule: questionRule, askView: askView, visible: visible, label: label, slimPending: slimPending };
+  globalThis.__cdbNeedsYouRules = { slim: slim, itemOf: itemOf, pendingOf: pendingOf, askKind: askKind, allowRule: allowRule, questionRule: questionRule, askView: askView, visible: visible, prose: prose, label: label, slimPending: slimPending };
 })();

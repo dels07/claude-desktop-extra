@@ -165,7 +165,47 @@ try {
     w.show("b"); w.win.focused = false; w.app.emit("browser-window-blur"); await sleep(5); done("b"); await sleep(5);
     assert.deepEqual(await w.kinds(), { b: "finished" }, "finished while the window was not in front");
     await w.open(); w.win.focused = true; w.app.emit("browser-window-focus"); assert.deepEqual(await w.kinds(), { b: "finished" }, "our page covers it");
-    await w.call("cdb-needs-you:close", w.claude); assert.deepEqual(await w.kinds(), {}, "closing the page shows the session");
+    await w.call("cdb-needs-you:close", w.claude); assert.deepEqual(await w.kinds(), { b: "finished" }, "not in the same moment"); await sleep(1100); assert.deepEqual(await w.kinds(), {}, "closing the page shows the session");
+  });
+  await test("the session behind the inbox is not seen by leaving it: Open session, a sidebar click, and the Jira row all close first", async () => {
+    const w = world("behind", { state: OLD, sessions: [sess("x", { isRunning: true }), sess("y")] }); w.show("x"); await w.open(); await w.items();
+    w.update(sess("x", { lastTurnEdgeAt: Date.now() })); assert.equal((await w.kinds()).x, "finished");
+    await w.call("cdb-needs-you:open-session", w.page, { id: "y" }); await sleep(50); w.show("y"); await sleep(1100);
+    assert.deepEqual(await w.kinds(), { x: "finished" }, "y was opened, x not");
+    w.show("x"); await w.call("cdb-needs-you:close", w.claude); w.show("y"); await w.open(); w.show("x"); w.update(sess("x", { lastTurnEdgeAt: Date.now() + 5 })); await w.open();
+    await w.call("cdb-needs-you:close", w.claude); await w.call("cdb-jira:open", w.claude, RECT); await sleep(1100); assert.equal((await w.kinds()).x, "finished", "inbox to Jira");
+  });
+  await test("order and badge: the longest wait first, the newest finished first, stopped sessions count", async () => {
+    const at = (m) => ({ lastTurnEdgeAt: T0 - m * 60000 }), w = world("order", { state: OLD, sessions: [sess("w1", { standingAsk: {}, ...at(1) }), sess("w9", { standingAsk: {}, ...at(9) }), sess("f9", at(9)), sess("f1", at(1)), sess("e", { error: "x", ...at(3) })] });
+    const by = (s, l) => l.filter((i) => i.section === s).map((i) => i.id), l = await w.items(); await sleep(300);
+    assert.deepEqual([by("waiting", l), by("finished", l), w.badge()], [["w9", "w1"], ["f1", "f9"], 3]);
+  });
+  await test("account change: the list is read again and the other account's marks stay; a deleted session loses its marks", async () => {
+    const w = world("account", { state: { since: 1, sessions: { a: { seen: Date.now(), read: 0, later: null }, b: { seen: Date.now(), read: 0, later: null } } }, sessions: [sess("a"), sess("b")] });
+    assert.deepEqual(await w.kinds(), {});
+    const mine = w.mgr.list; w.mgr.list = [sess("z")]; w.mgr.emit("event", { type: "initialized", sessionId: "" }); await sleep(20); assert.deepEqual(await w.kinds(), { z: "finished" });
+    w.mgr.list = mine; w.mgr.emit("event", { type: "initialized", sessionId: "" }); await sleep(20); assert.deepEqual(await w.kinds(), {}, "back on the first account");
+    w.mgr.emit("event", { type: "deleted", sessionId: "a" }); await sleep(20); assert.deepEqual(await w.kinds(), { a: "finished" });
+  });
+  await test("a list read that began before an event does not undo it; off and on during a read reads again", async () => {
+    const w = world("race", { state: OLD, sessions: [sess("a", { isRunning: true })] }); await w.open(); await w.items(); await sleep(20); let free; const real = w.mgr.getAllSessions;
+    w.mgr.getAllSessions = async () => { const l = w.mgr.list; await new Promise((r) => { free = r; }); return l; };
+    const read = w.call("cdb-needs-you:list", w.page); await sleep(5); w.mgr.getAllSessions = real; w.update(sess("a", { lastTurnEdgeAt: Date.now() })); w.update(sess("n", { standingAsk: {} })); free();
+    assert.deepEqual(Object.fromEntries((await read).items.map((i) => [i.id, i.kind])), { a: "finished", n: "reply" });
+    w.mgr.getAllSessions = async () => { const l = w.mgr.list; await new Promise((r) => { free = r; }); return l; }; w.mgr.emit("event", { type: "initialized", sessionId: "" }); await sleep(5); w.mgr.getAllSessions = real;
+    await w.call("cdb-needs-you-pref:set", w.claude, { enabled: false }); await w.call("cdb-needs-you-pref:set", w.claude, { enabled: true }); free(); await sleep(400); assert.equal(w.badge(), 0);
+    w.update(sess("n", { standingAsk: {}, lastTurnEdgeAt: Date.now() + 5 })); await sleep(300); assert.equal(w.badge(), 1, "the events arrive again");
+  });
+  await test("the switch set by hand in the file: the next page load brings the row and the badge", async () => {
+    const w = world("byhand", { enabled: false, sessions: [sess("a", { isRunning: true, pendingToolPermissions: [ask()] })] }); await sleep(1100);
+    fs.writeFileSync(path.join(w.dir, "claude-desktop-extra.json"), '{"needsYouInbox":true}'); w.claude.emit("dom-ready"); w.claude.emit("did-finish-load"); await sleep(400);
+    assert.equal(w.badge(), 1);
+  });
+  await test("while Computer Use holds the screen only Deny is sent", async () => {
+    const w = world("held", { state: OLD, sessions: [sess("a", { isRunning: true, pendingToolPermissions: [ask()] })] }); await w.open(); await w.items(); await sleep(420); w.ctx.__cdbCuLock = { currentHolder: "local_x" };
+    assert.match((await w.call("cdb-needs-you:answer", w.page, { id: "a", requestId: "r1", choice: "allow" })).error, /Computer Use/); assert.match((await w.call("cdb-needs-you:reply", w.page, { id: "a", text: "x" })).error, /Computer Use/);
+    assert.ok(!w.calls.some((c) => c[0] === "respond" || c[0] === "send")); assert.equal((await w.call("cdb-needs-you:answer", w.page, { id: "a", requestId: "r1", choice: "deny" })).ok, true);
+    w.ctx.__cdbCuLock = { currentHolder: undefined }; assert.equal((await w.call("cdb-needs-you:reply", w.page, { id: "a", text: "x" })).ok, true);
   });
   await test("mark as read, Later and Bring back; a pending request cannot be marked as read, a changed session neither", async () => {
     const w = world("marks", { state: OLD, sessions: [sess("a", { isRunning: true, pendingToolPermissions: [ask()] }), sess("c")] }); await w.open();

@@ -67,11 +67,12 @@ try {
     const later = { until: T + 9000, key: first.key };
     assert.equal(item({ pendingToolPermissions: [ask()] }, { later }).later, T + 9000);
     assert.equal(item({ pendingToolPermissions: [ask({ requestId: "r2" })] }, { later }).later, 0);
+    assert.equal(item({ pendingToolPermissions: [ask(), ask({ requestId: "r2" })] }, { later }).later, 0, "a second request beside the first");
     assert.equal(item({ pendingToolPermissions: [ask()] }, { later }, T + 9001).later, 0);
   });
   await test("several requests are one item with a count, oldest first; remote sessions are marked", () => {
     const i = item({ pendingToolPermissions: [ask(), ask({ requestId: "r2", toolName: "Write" })], sshConfig: { host: "h" } });
-    assert.equal(i.count, 2); assert.equal(i.key, "ask:r1"); assert.equal(i.remote, true); assert.equal(i.reason, "Asks to use Bash"); assert.equal(i.project, "shop");
+    assert.equal(i.count, 2); assert.equal(i.key, "ask:r2", "the newest, so that Later ends when one more request comes"); assert.equal(i.remote, true); assert.equal(i.reason, "Asks to use Bash"); assert.equal(i.project, "shop");
     assert.equal(item({ pendingToolPermissions: [ask({ toolName: "mcp__my_server__send_mail" })] }).reason, "Asks to use send mail (my server)");
   });
 
@@ -115,6 +116,9 @@ try {
     const use = (name, id) => [{ type: "assistant", message: { content: [{ type: "tool_use", id, name, input: {} }] } }, { type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] } }];
     for (const n of ["constructor", "__proto__", "toString"]) assert.equal(plain(M.reduce(use(n, "t1"), R.visible)).length, 1, n);
   });
+  await test("messages and questions keep emoji and joined scripts as they are; direction changes still show", () => {
+    assert.equal(R.prose("\u26a0\ufe0f \u{1f468}\u200d\u{1f4bb} \u0646\u200c\u0645 \u202ex"), "\u26a0 \u{1f468}\u200d\u{1f4bb} \u0646\u200c\u0645 \\u202ex");
+  });
   await test("store: off by default, .jsonc locks, times survive a restart in a 0600 file without any text, reset removes it", () => {
     const dir = path.join(temp, "store"), s = storeAt(dir), conf = path.join(dir, "claude-desktop-extra.json"), file = path.join(dir, "cdb-needs-you-state.json");
     assert.deepEqual(plain(s.prefRead()), { enabled: false, locked: false });
@@ -123,7 +127,7 @@ try {
     fs.writeFileSync(conf, "{ broken"); assert.match(s.prefWrite(false).error, /not valid JSON/); assert.equal(fs.readFileSync(conf, "utf8"), "{ broken");
     fs.writeFileSync(path.join(dir, "claude-desktop-extra.jsonc"), '{ "needsYouInbox": true, }');
     assert.deepEqual(plain(s.prefRead()), { enabled: true, locked: true }); assert.equal(s.prefWrite(false).ok, false);
-    s.begin(T, true); s.see("a", T + 1); s.read("a", T + 2); s.later("a", "ask:r1", T); s.see("b", T + 3); s.see("__proto__", 5); s.keepOnly({ a: true }); s.flush();
+    s.begin(T, true); s.see("a", T + 1); s.read("a", T + 2); s.later("a", "ask:r1", T); s.see("b", T + 3); s.see("__proto__", 5); s.prune({ a: true }, T + 31 * 86400000); s.flush();
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     const again = storeAt(dir); again.begin(T + 99, false);
     assert.deepEqual(plain(again.marks("a")), { since: T, seen: T + 1, read: T + 2, later: { until: T + 3600000, key: "ask:r1" } });

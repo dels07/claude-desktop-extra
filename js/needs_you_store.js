@@ -2,7 +2,7 @@
   "use strict";
   if (typeof process === "undefined" || process.platform !== "linux") return;
   var PREF_KEY = "needsYouInbox", JSON_NAME = "claude-desktop-extra.json", JSONC_NAME = "claude-desktop-extra.jsonc", STATE_FILE = "cdb-needs-you-state.json";
-  var LATER_MS = 3600000, SAVE_MS = 1000;
+  var LATER_MS = 3600000, SAVE_MS = 1000, KEEP_MS = 30 * 86400000;
 
   function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
   function num(v) { return typeof v === "number" && isFinite(v) && v > 0 ? v : 0; }
@@ -89,8 +89,10 @@
       see: function (id, now) { entry(id).seen = now; save(); },
       read: function (id, at) { entry(id).read = at; save(); },
       later: function (id, key, now) { entry(id).later = key ? { until: now + LATER_MS, key: key } : null; save(); },
-      keepOnly: function (ids) {
-        var s = load().sessions, gone = Object.keys(s).filter(function (id) { return !ids[id]; });
+      forget: function (id) { var s = load().sessions; if (s[id]) { delete s[id]; save(); } },
+      // The list holds one account's sessions only, so an id that is missing keeps its marks for 30 days.
+      prune: function (ids, now) {
+        var s = load().sessions, gone = Object.keys(s).filter(function (id) { var e = s[id]; return !ids[id] && Math.max(e.seen, e.read, e.later ? e.later.until : 0) < now - KEEP_MS; });
         gone.forEach(function (id) { delete s[id]; });
         if (gone.length) save();
       }

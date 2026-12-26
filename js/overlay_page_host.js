@@ -2,6 +2,7 @@
   "use strict";
   if (typeof process === "undefined" || process.platform !== "linux") return;
   var SETUP_3P = /^app:\/\/localhost\/setup-desktop-3p(?:[\/?#]|$)/i;
+  var SETTINGS_DIALOG = /#settings(?:\/|$)/;
   var PAGE_SHELL = "__CDB_OVERLAY_PAGE_SHELL__";
   var INJECT_TRIES = 10, THEME_POLL_MS = 1000;
   var THEME_BAD = /url\(|expression\(|[;{}\\<>]/i, THEME_NAME = /^--cds-[A-Za-z0-9_-]{1,120}$/, THEME_MAX_NAMES = 2000, THEME_MAX_BYTES = 131072;
@@ -214,7 +215,7 @@
         wc.on("did-navigate-in-page", function (_e2, url, isMainFrame) {
           if (isMainFrame === false) return;
           noteRoute(wc, url);
-          if (view.claudeContents() === wc && pathOf(url) !== openedPath) view.close("navigate");
+          if (view.claudeContents() === wc && (pathOf(url) !== openedPath || SETTINGS_DIALOG.test(url))) view.close("navigate");
           if (enabled() && mainView(wc)) {
             webCall(wc, web + "&&" + web + ".refresh()");
             if (opts.onRoute) opts.onRoute();

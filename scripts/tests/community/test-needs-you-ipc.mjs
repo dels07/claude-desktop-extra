@@ -185,6 +185,11 @@ try {
     for (const url of ["http://a.test", "file:///etc/passwd", "javascript:alert(1)", "https://u:p@a.test/", "x", undefined]) assert.equal((await w.call("cdb-needs-you:open-external", w.page, { url })).ok, false, String(url));
     assert.equal((await w.call("cdb-needs-you:open-external", w.page, { url: "https://a.test/x" })).ok, true); assert.deepEqual(w.opened, ["https://a.test/x"]);
   });
+  await test("the page closes when the session behind it changes or Settings opens, and stays for another hash", async () => {
+    const w = world("route", { state: OLD }), go = (url) => { w.claude.url = url; w.claude.emit("did-navigate-in-page", {}, url, true); };
+    const at = "https://claude.ai/epitaxy/other";
+    for (const [url, visible] of [[at + "#x", true], [at + "#settings/desktop", false], ["https://claude.ai/epitaxy/next", false]]) { go(at); await w.open(); go(url); assert.equal(w.views[0].visible, visible, url); }
+  });
   await test("one page at a time: opening Jira closes the inbox and the reverse, and each row turns inactive (criterion 10)", async () => {
     const w = world("both", { state: OLD, sessions: [sess("s")] }); w.show("other"); await w.open(); w.claude.url = "https://claude.ai/epitaxy/s"; const inbox = w.views[0];
     assert.deepEqual(await w.kinds(), { s: "finished" });

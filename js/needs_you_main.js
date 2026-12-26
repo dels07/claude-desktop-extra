@@ -34,7 +34,7 @@
   }
 
   var ROW_CSS = '[data-testid="sidebar"] [data-cdb-needs-you-row] .cdb-needs-you-row-active,[data-testid="sidebar"] [data-cdb-needs-you-row].cdb-needs-you-row-active{background:var(--df-selected,var(--cds-fill-ghost-selected,var(--cds-fill-ghost-hover,rgba(127,127,127,.14))));color:var(--cds-text-primary,currentColor)}' +
-    '[data-cdb-needs-you-badge]{margin-left:auto;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--cds-fill-warning,#e5a00d);color:#1f1300;font-size:11px;font-weight:600;line-height:18px;text-align:center}';
+    '[data-cdb-needs-you-row] :has(>[data-cdb-needs-you-badge]){position:relative}[data-cdb-needs-you-badge]{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--cds-fill-warning,#e5a00d);color:#1f1300;font-size:11px;font-weight:600;line-height:18px;text-align:center}';
   var host = globalThis.__cdbOverlayHostFactory({ electron: _e, fs: _fs, path: _path, crypto: _crypto, userData: userData, sources: SOURCES, log: log, enabled: enabled,
     channel: "cdb-needs-you", dir: "cdb-needs-you", file: "inbox.html", name: "Needs you", webGlobal: "__cdbNeedsYouWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, rowAttr: "data-cdb-needs-you-row", openAttr: "data-cdb-needs-you-open",
     offMessage: "The Needs you inbox is switched off.",

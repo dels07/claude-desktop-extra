@@ -114,14 +114,17 @@ try {
 
   const a = (...content) => ({ type: "assistant", message: { role: "assistant", content } });
   const u = (content, o = {}) => ({ type: "user", message: { role: "user", content }, ...o });
-  const tool = (name, input = {}) => ({ type: "tool_use", name, input });
+  let n = 0;
+  const tool = (name, input = {}) => ({ type: "tool_use", id: "t" + ++n, name, input });
+  const done = (...ids) => u(ids.map((id) => ({ type: "tool_result", tool_use_id: id, content: "raw output" })));
+  const denied = (id) => u([{ type: "tool_result", tool_use_id: id, is_error: true, content: "The user doesn't want to proceed with this tool use." }]);
   await test("messages: your text, Claude's text and one line per run of tool calls; thinking, results, meta and subagent entries stay out", () => {
     const got = plain(M.reduce([
-      u("Fix it<system-reminder>secret</system-reminder>"), u("meta", { isMeta: true }), a({ type: "thinking", thinking: "hmm" }, { type: "text", text: "Looking." }), a(tool("Read", { file_path: "/a" })), u([{ type: "tool_result", content: "raw output" }]),
-      a(tool("Edit", { file_path: "/a" }), tool("Edit", { file_path: "/a" }), tool("Write", { file_path: "/b" }), tool("Bash"), tool("mcp__x__y")), { ...a({ type: "text", text: "sub" }), parent_tool_use_id: "t" }, { ...a({ type: "text", text: "side" }), isSidechain: true },
-      u("auto", { origin: { kind: "task-notification" } }), { type: "system", subtype: "init" }, null, a({ type: "text", text: "Done." }), u("[Request interrupted by user]"), u("<command-name>/review</command-name><command-args>12</command-args>"), u("<local-command-stdout>x</local-command-stdout>")
+      u("Fix it<system-reminder>secret</system-reminder>"), u("meta", { isMeta: true }), a({ type: "thinking", thinking: "hmm" }, { type: "text", text: "Looking." }), a(tool("Read", { file_path: "/a" })), done("t1"),
+      a(tool("Edit", { file_path: "/a" }), tool("Edit", { file_path: "/a" }), tool("Write", { file_path: "/b" }), tool("Bash"), tool("mcp__x__y")), done("t2", "t3", "t4", "t5", "t6"), a(tool("Bash")), denied("t7"), { ...a({ type: "text", text: "sub" }), parent_tool_use_id: "t" }, { ...a({ type: "text", text: "side" }), isSidechain: true },
+      u("auto", { origin: { kind: "task-notification" } }), { type: "system", subtype: "init" }, null, a({ type: "text", text: "Done." }), u("[Request interrupted by user]"), u("<command-name>/review</command-name><command-args>12</command-args>"), u("<local-command-stdout>x</local-command-stdout>"), a(tool("Bash", { command: "still waiting" }))
     ], (s) => s));
-    assert.deepEqual(got, [{ role: "you", text: "Fix it" }, { role: "claude", text: "Looking." }, { role: "tools", text: "Read 1 file, edited 2 files, ran 1 command, used 1 other tool" }, { role: "claude", text: "Done." }, { role: "tools", text: "Interrupted" }, { role: "you", text: "/review 12" }]);
+    assert.deepEqual(got, [{ role: "you", text: "Fix it" }, { role: "claude", text: "Looking." }, { role: "tools", text: "Read 1 file, edited 2 files, ran 1 command, used 1 other tool, 1 request denied" }, { role: "claude", text: "Done." }, { role: "tools", text: "Interrupted" }, { role: "you", text: "/review 12" }]);
     assert.deepEqual(plain(M.reduce(undefined, (s) => s)), []);
   });
 

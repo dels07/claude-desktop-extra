@@ -207,6 +207,10 @@ calls.length = 0;
 api.jiraSidebarRead(); api.jiraSidebarSet("yes"); api.jiraSidebarSet(true);
 ok(JSON.stringify(calls) === '[["cdb-jira:sidebar-read"],["cdb-jira:sidebar-set",false],["cdb-jira:sidebar-set",true]]',
    "jiraSidebar methods hit their fixed channels with boolean-coerced arguments: " + JSON.stringify(calls));
+calls.length = 0;
+api.needsYouOpen({ x: "1", y: 2, width: 3, height: 4, evil: 5 }); api.needsYouClose("x"); api.needsYouBounds(null); api.needsYouPrefRead(); api.needsYouPrefSet("yes"); api.needsYouPrefSet(true);
+ok(JSON.stringify(calls) === '[["cdb-needs-you:open",{"x":1,"y":2,"width":3,"height":4}],["cdb-needs-you:close"],["cdb-needs-you:bounds",{"x":null,"y":null,"width":null,"height":null}],["cdb-needs-you-pref:read"],["cdb-needs-you-pref:set",{"enabled":false}],["cdb-needs-you-pref:set",{"enabled":true}]]',
+   "needsYou methods hit their fixed channels with a plain rectangle and a boolean: " + JSON.stringify(calls));
 {
   // Issue #377: the Ollama context of a test and the Deployment page's Ollama
   // line. The test's answer reaches the page whole (its ollama field included);

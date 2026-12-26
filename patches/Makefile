@@ -195,6 +195,17 @@ community/add_feature_custom_shortcuts: \
   ../js/custom_shortcuts_main.js \
   ../js/custom_shortcuts_page.js
 
+community/add_feature_needs_you: \
+  ../js/needs_you_rules.js \
+  ../js/needs_you_store.js \
+  ../js/needs_you_messages.js \
+  ../js/needs_you_answer.js \
+  ../js/needs_you_main.js \
+  ../js/needs_you_page.html \
+  ../js/needs_you_page.js \
+  ../js/needs_you_preload.js \
+  ../js/needs_you_web_page.js
+
 core/add_session_page_captures: \
   ../js/overlay_page_view.js \
   ../js/overlay_page_host.js

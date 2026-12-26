@@ -1176,7 +1176,7 @@ async function featuresPanel(featuresItem) {
         return !own || n.closest(".cdbx-group") === g;
       }).map(function (n) { return n.textContent; });
     };
-    ok(titlesIn(topGroups[0], true).join("|") === "Sessions in the sidebar|System info in the side panel|Temperature unit|Files quick open|Load large sessions in full|Code session instructions|Native dialog with 'Allow always' for starting other sessions|Jira issue tracker",
+    ok(titlesIn(topGroups[0], true).join("|") === "Sessions in the sidebar|System info in the side panel|Temperature unit|Files quick open|Load large sessions in full|Code session instructions|Native dialog with 'Allow always' for starting other sessions|Needs you inbox|Jira issue tracker",
        "Code rows in order, the session dialog before the subgroup: " + titlesIn(topGroups[0], true).join("|"));
     ok(titlesIn(subGroup[0]).join("|") === "Trusted Auto-fix PR authors|Auto-fix notices: ready to merge, comments after merge|Auto-archive delay after a PR merges or closes",
        "Pull requests rows: " + titlesIn(subGroup[0]).join("|"));
@@ -5979,6 +5979,7 @@ window.cdbExtra = {
   cuStatusResetScreenSharing: function () { window.__cusCalls.reset += arguments.length ? 100 : 1; return Promise.resolve(window.__cusReset); },
   cuStatusKvmEnable: function () { window.__cusCalls.kvmEnable = (window.__cusCalls.kvmEnable || 0) + (arguments.length ? 100 : 1); return Promise.resolve(window.__cusKvmEnable); },
   cuStatusKvmDisable: function () { window.__cusCalls.kvmDisable = (window.__cusCalls.kvmDisable || 0) + (arguments.length ? 100 : 1); return Promise.resolve(window.__cusKvmDisable); },
+  needsYouPrefRead: stub({ ok: true, enabled: false, locked: false }), needsYouPrefSet: stub({ ok: true, enabled: true }),
   jiraPrefRead: stub({ ok: true, enabled: true, locked: false, site: "https://acme.atlassian.net", email: "dev@example.com", tokenSet: true, keyringOk: true,
     keyringBackend: "gnome_libsecret", template: "", defaultTemplate: "Work on {{key}}",
     scopes: [{ name: "Basic", scopes: ["read:jira-work", "read:jira-user", "write:jira-work"] }, { name: "Board and Backlog", scopes: ["read:board-scope:jira-software", "read:project:jira"] },

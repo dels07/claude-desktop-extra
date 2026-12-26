@@ -3609,6 +3609,26 @@
     });
   }
 
+  // --- Code: Needs you inbox -------------------------------------------------
+  // Off by default. Channels: patches/community/add_feature_needs_you.nim.
+  function renderNeedsYouRow(panel) {
+    if (!api || typeof api.needsYouPrefRead !== "function" || typeof api.needsYouPrefSet !== "function") return;
+    return renderToggleRow(panel, {
+      title: "Needs you inbox",
+      note: "Adds a Needs you row with a counter to the sidebar. It opens a page with every local Code session that waits for you, stopped or finished, its last messages, and buttons to allow once, deny, answer or reply without opening the session. Requests that upstream only allows on their own card open the session instead. Applies live.",
+      keywords: "needs you inbox waiting sessions approve allow deny permission question reply notifications blocked finished sidebar",
+      ariaLabel: "show the Needs you inbox",
+      read: "needsYouPrefRead",
+      write: "needsYouPrefSet",
+      lockFile: "claude-desktop-extra.jsonc",
+      isOn: function (res) { return res.enabled === true; },
+      describe: function (on) { return on ? "on - Needs you row in the sidebar" : "off - no Needs you row, sessions are not watched"; },
+      writeArg: function (next) { return next; },
+      toast: function (next) { return next ? "Needs you inbox on" : "Needs you inbox off"; },
+      errorPrefix: "Could not change the Needs you setting: "
+    });
+  }
+
   // --- Code: Jira issue tracker ---------------------------------------------
   // Off by default. Every channel (cdb-jira-pref:*) belongs to
   // patches/community/add_feature_jira_tracker.nim; the token is write-only.
@@ -4582,6 +4602,7 @@
       renderTranscriptLimitsRow,
       renderCodeInstructionsRow,
       renderSessionStartAlwaysAllowRow,
+      renderNeedsYouRow,
       renderJiraTrackerRow,
       { title: "Pull requests", sub: "Auto-fix and auto-archive for your GitHub PRs", items: [
         renderAutoFixAuthorRow,
@@ -8111,6 +8132,8 @@
     { kind: "features", title: "Native dialog with 'Allow always' for starting other sessions",
       rowTitle: "Native dialog with 'Allow always' for starting other sessions",
       keywords: "session start native dialog asking project displayed local destination permission mode preset cloud" },
+    { kind: "features", title: "Needs you inbox", rowTitle: "Needs you inbox",
+      keywords: "needs you inbox waiting sessions approve allow deny permission question reply notifications blocked finished sidebar" },
     { kind: "features", title: "Jira issue tracker", rowTitle: "Jira issue tracker",
       keywords: "jira atlassian ticket issue jql transition status board agent api token keyring sidebar ctrl+shift+j" },
     { kind: "features", title: "Trusted Auto-fix PR authors", rowTitle: "Trusted Auto-fix PR authors",

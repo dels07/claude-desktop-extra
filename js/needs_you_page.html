@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__CDB_PAGE_SCRIPT_HASH__'; style-src 'unsafe-inline'">
+<title>Needs you</title>
+<style>
+:root { color-scheme: light dark; --fb-bg: #ffffff; --fb-fg: #1f1f1f; --fb-muted: #63615e; --fb-line: rgba(127,127,127,.28); --fb-hover: rgba(127,127,127,.1); --fb-accent: #2f6fde; --fb-bad: #b93227; --fb-ok: #1f7a3d; --fb-wait: #8a5a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) { --fb-bg: #1f1e1d; --fb-fg: #ececec; --fb-muted: #a8a6a3; --fb-accent: #8fb5ff; --fb-bad: #ff8f80; --fb-ok: #8fd19e; --fb-wait: #f0b94f; } }
+:root[data-scheme="dark"] { --fb-bg: #1f1e1d; --fb-fg: #ececec; --fb-muted: #a8a6a3; --fb-accent: #8fb5ff; --fb-bad: #ff8f80; --fb-ok: #8fd19e; --fb-wait: #f0b94f; }
+:root {
+  --bg: var(--ny-host-bg, var(--cds-page-bg, var(--fb-bg)));
+  --fg: var(--ny-host-fg, var(--cds-text-primary, var(--fb-fg)));
+  --muted: color-mix(in srgb, var(--fg) 68%, var(--bg));
+  --line: var(--cds-border, var(--fb-line));
+  --hover: var(--cds-fill-ghost-hover, var(--fb-hover));
+  --sel: color-mix(in srgb, var(--fg) 10%, transparent);
+  --sunk: color-mix(in srgb, var(--bg) 96%, var(--fg));
+  --card: color-mix(in srgb, var(--bg) 98%, var(--fg));
+  --accent: var(--cds-text-accent, var(--fb-accent));
+  --bad: color-mix(in srgb, var(--cds-text-danger, var(--fb-bad)) 70%, var(--fg));
+  --ok: color-mix(in srgb, var(--cds-text-success, var(--fb-ok)) 65%, var(--fg));
+  --wait: color-mix(in srgb, var(--cds-text-warning, var(--fb-wait)) 65%, var(--fg));
+  font: 14px/20px var(--ny-host-font, system-ui, sans-serif);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+[hidden] { display: none !important; }
+svg { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: transparent; border-radius: 8px; }
+button[disabled] { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: none; box-shadow: var(--cds-focus-shadow, 0 0 0 2px var(--accent)); }
+.btn { min-height: 32px; padding: 0 12px; font-weight: 500; white-space: nowrap; background: var(--hover); }
+.btn:hover:not([disabled]) { background: var(--sel); }
+.btn.primary { background: var(--fg); color: var(--bg); }
+.btn.primary:hover:not([disabled]) { background: var(--fg); opacity: .88; }
+#root { display: flex; flex-direction: column; height: 100%; }
+header { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; min-height: 88px; padding: 0 28px 12px; background: var(--sunk); }
+h1 { margin: 0; font: 500 24px/32px anthropic-serif, "Anthropic Serif Fallback Georgia", Georgia, "Times New Roman", serif; }
+#summary { color: var(--muted); font-size: 13px; }
+#close { position: absolute; top: 8px; right: 12px; width: 28px; height: 28px; padding: 4px; color: var(--muted); }
+#close:hover { background: var(--hover); color: var(--fg); }
+main { display: flex; flex: 1; min-height: 0; }
+#list { flex: 1 1 38%; min-width: 260px; overflow: auto; padding: 16px; }
+#pane { flex: 1 1 62%; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+h2 { margin: 0 0 6px; padding: 0 12px; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--muted); }
+section + section { margin-top: 22px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; }
+.row:hover { background: var(--hover); }
+.row[aria-current="true"] { background: var(--sel); }
+.tile { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); }
+.text { flex: 1; min-width: 0; }
+.line { display: flex; gap: 12px; }
+.cut { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { font-weight: 500; }
+.sub { color: var(--muted); font-size: 13px; }
+.wait { color: var(--wait); } .bad { color: var(--bad); } .ok { color: var(--ok); }
+.empty { padding: 72px 24px; text-align: center; color: var(--muted); }
+.empty strong { display: block; margin-bottom: 8px; color: var(--fg); font: 500 20px/28px anthropic-serif, Georgia, serif; }
+#head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
+#head .where { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+#talk { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px; }
+.col { width: 100%; max-width: 760px; margin: 0 auto; }
+.msg { margin: 0 0 14px; overflow-wrap: anywhere; }
+.msg > :first-child { margin-top: 0; } .msg > :last-child { margin-bottom: 0; }
+.msg p, .msg ul, .msg ol { margin: 0 0 8px; } .msg ul, .msg ol { padding-left: 22px; }
+.msg pre { margin: 0 0 8px; }
+.you { width: fit-content; max-width: 88%; margin-left: auto; padding: 8px 12px; border-radius: 10px; background: var(--sel); white-space: pre-wrap; }
+.tools { color: var(--muted); font-size: 13px; }
+code, pre { font: 13px/20px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; }
+code { padding: 1px 4px; border-radius: 4px; background: var(--sunk); }
+pre { padding: 8px 12px; border-radius: 8px; background: var(--sunk); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code { padding: 0; background: none; }
+a { color: var(--accent); }
+#foot { max-height: 70%; overflow: auto; padding: 0 24px 16px; }
+.card { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.ask { font-weight: 600; overflow-wrap: anywhere; }
+.field pre { margin: 2px 0 0; max-height: 240px; overflow: auto; }
+.field span { color: var(--muted); font-size: 13px; }
+.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.opt { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.opt + .opt { margin-top: 6px; }
+.opt:hover, .opt:has(input:checked) { background: var(--sel); }
+.opt input { margin: 3px 0 0; accent-color: var(--accent); }
+.opt b { font-weight: 500; }
+.other { width: 100%; min-height: 34px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; }
+#status { min-height: 20px; padding: 4px 0; font-size: 13px; }
+#reply { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--hover); }
+#reply textarea { flex: 1; min-width: 0; min-height: 32px; max-height: 160px; padding: 6px 0; border: 0; background: transparent; resize: none; outline: none; box-shadow: none; field-sizing: content; }
+#reply:focus-within { box-shadow: var(--cds-focus-shadow, 0 0 0 2px var(--accent)); }
+.note { color: var(--muted); font-size: 13px; }
+@media (max-width: 719px) { main { flex-direction: column; } #list { flex: 0 1 40%; min-width: 0; } #pane { flex: 1 1 60%; min-height: 0; border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div id="root">
+<header><h1>Needs you</h1><span id="summary"></span><button id="close" aria-label="Close" title="Close" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+<main>
+<div id="list" role="region" aria-label="Sessions that need you"></div>
+<div id="pane" role="region" aria-label="Selected session">
+<div class="empty" id="none"></div>
+<div id="head" hidden></div>
+<div id="talk" hidden tabindex="-1"></div>
+<div id="foot" hidden><div class="col"><div id="ask"></div><div id="status" role="status"></div>
+<form id="reply"><textarea id="text" rows="1" aria-label="Reply to this session" placeholder="Reply to this session"></textarea><button class="btn" id="send" type="submit">Send</button></form>
+<div id="replynote" class="note"></div></div></div>
+</div>
+</main>
+</div>
+<script>/*__CDB_PAGE_SCRIPT__*/</script>
+</body>
+</html>

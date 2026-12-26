@@ -30,7 +30,7 @@
   }
   var BAD_LEVEL = "transparency must be a number from 0 to 0.9";
 
-  function jiraRect(r) {
+  function pageRect(r) {
     var v = r && typeof r === "object" ? r : {};
     return { x: Number(v.x), y: Number(v.y), width: Number(v.width), height: Number(v.height) };
   }
@@ -232,13 +232,13 @@
 
     // Jira tracker: every channel is owned by patches/community/add_feature_jira_tracker.nim; the token travels page to main only.
     jiraOpen: function (rect) {
-      return ipcRenderer.invoke("cdb-jira:open", jiraRect(rect));
+      return ipcRenderer.invoke("cdb-jira:open", pageRect(rect));
     },
     jiraClose: function () {
       return ipcRenderer.invoke("cdb-jira:close");
     },
     jiraBounds: function (rect) {
-      return ipcRenderer.invoke("cdb-jira:bounds", jiraRect(rect));
+      return ipcRenderer.invoke("cdb-jira:bounds", pageRect(rect));
     },
     jiraSidebarRead: function () {
       return ipcRenderer.invoke("cdb-jira:sidebar-read");
@@ -260,6 +260,22 @@
       if (typeof f.template === "string") out.template = f.template.slice(0, 10001);
       else if (f.template === null) out.template = null;
       return ipcRenderer.invoke("cdb-jira-pref:set", out);
+    },
+    // Needs you inbox: every channel is owned by patches/community/add_feature_needs_you.nim.
+    needsYouOpen: function (rect) {
+      return ipcRenderer.invoke("cdb-needs-you:open", pageRect(rect));
+    },
+    needsYouClose: function () {
+      return ipcRenderer.invoke("cdb-needs-you:close");
+    },
+    needsYouBounds: function (rect) {
+      return ipcRenderer.invoke("cdb-needs-you:bounds", pageRect(rect));
+    },
+    needsYouPrefRead: function () {
+      return ipcRenderer.invoke("cdb-needs-you-pref:read");
+    },
+    needsYouPrefSet: function (on) {
+      return ipcRenderer.invoke("cdb-needs-you-pref:set", { enabled: on === true });
     },
     jiraPrefTest: function () {
       return ipcRenderer.invoke("cdb-jira-pref:test");

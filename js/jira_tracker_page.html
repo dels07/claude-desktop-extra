@@ -8,8 +8,8 @@
 :root { color-scheme: light dark; --fb-bg: #ffffff; --fb-fg: #1f1f1f; --fb-muted: #6b6b6b; --fb-line: rgba(127,127,127,.28); --fb-hover: rgba(127,127,127,.12); --fb-accent: #2f6fde; --fb-bad: #c9372c; }
 @media (prefers-color-scheme: dark) { :root { --fb-bg: #1f1e1d; --fb-fg: #ececec; --fb-muted: #a3a3a3; --fb-accent: #7aa7ff; --fb-bad: #ff8f80; } }
 :root {
-  --bg: var(--jira-host-bg, var(--cds-page-bg, var(--fb-bg)));
-  --fg: var(--jira-host-fg, var(--cds-text-primary, var(--fb-fg)));
+  --bg: var(--page-host-bg, var(--cds-page-bg, var(--fb-bg)));
+  --fg: var(--page-host-fg, var(--cds-text-primary, var(--fb-fg)));
   --muted: oklch(from var(--cds-text-secondary, var(--fb-muted)) min(l, 0.5) c h / max(alpha, 0.66));
   --faint: oklch(from var(--cds-text-muted, var(--cds-text-secondary, var(--fb-muted))) min(l, 0.48) c h / max(alpha, 0.62));
   --line: var(--cds-border, var(--fb-line));
@@ -28,7 +28,7 @@
   --sunk: color-mix(in srgb, var(--bg) 97%, #000);
   --r-sm: var(--cds-radius--sm, 6px);
   --r-lg: var(--cds-radius--lg, 8px);
-  font: 14px/20px var(--jira-host-font, system-ui, sans-serif);
+  font: 14px/20px var(--page-host-font, system-ui, sans-serif);
 }
 @media (prefers-color-scheme: dark) { :root { --sunk: color-mix(in srgb, var(--bg) 80%, #000); --ink: #fff; --fg-strong: var(--fg); --muted: var(--cds-text-secondary, var(--fb-muted)); --faint: var(--cds-text-muted, var(--cds-text-secondary, var(--fb-muted))); --st-progress: var(--accent); --st-done: color-mix(in srgb, var(--ok) 70%, var(--fg)); --st-progress-tint: 24%; --prio-mid: #e5a00d; } }
 :root[data-scheme="dark"] { --sunk: color-mix(in srgb, var(--bg) 80%, #000); --ink: #fff; --fg-strong: var(--fg); --muted: var(--cds-text-secondary, var(--fb-muted)); --faint: var(--cds-text-muted, var(--cds-text-secondary, var(--fb-muted))); --st-progress: var(--accent); --st-done: color-mix(in srgb, var(--ok) 70%, var(--fg)); --st-progress-tint: 24%; --prio-mid: #e5a00d; }

@@ -208,7 +208,8 @@ community/add_feature_needs_you: \
 
 core/add_session_page_captures: \
   ../js/overlay_page_view.js \
-  ../js/overlay_page_host.js
+  ../js/overlay_page_host.js \
+  ../js/overlay_page_shell.js
 
 community/add_feature_jira_tracker: \
   ../js/jira_tracker_adf.js \

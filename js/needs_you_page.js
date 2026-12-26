@@ -8,7 +8,7 @@
     permission: "M10 3l6 2.5v4c0 3.6-2.5 6.2-6 7.5-3.5-1.300-6-3.900-6-7.500v-4zM10 7v3.500M10 13v.01", question: "M7.500 7.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.700M10 14.500v.01",
     plan: "M5 4h10v12H5zM7.500 7.500h5M7.500 10h5M7.500 12.500h3", app: "M4 4.500h12v11H4zM4 8h12", reply: "M4 5h12v8H9l-3 3v-3H4z", stopped: "M10 3.500l7 12.500H3zM10 8.500v3M10 13.700v.01", finished: "M4.500 10.500l3.500 3.500 7.500-8"
   };
-  var items = [], loaded = false, current = null, selected = "", token = 0, askId = "", askAt = 0, busy = false, themeKeys = [], drafts = Object.create(null);
+  var items = [], loaded = false, current = null, selected = "", token = 0, askId = "", askAt = 0, busy = false, drafts = Object.create(null);
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
@@ -25,21 +25,6 @@
   function until(at) { return "back in " + Math.max(1, Math.ceil((at - Date.now()) / 60000)) + "m"; }
   function tone(kind) { return kind === "stopped" ? "bad" : kind === "finished" ? "ok" : "wait"; }
   function call(fn) { return Promise.resolve().then(fn).then(function (r) { return r || { ok: false, error: "No answer from the app." }; }, function () { return { ok: false, error: "The app did not answer." }; }); }
-
-  function opaque(c) { var s = String(c || "").trim(); return /^(transparent|rgba\([^)]*,\s*0\))$/i.test(s) ? "" : s; }
-  function applyTheme(t) {
-    if (!t || typeof t !== "object") return;
-    var root = document.documentElement, vars = t.vars && typeof t.vars === "object" ? t.vars : {};
-    var keys = Object.keys(vars).filter(function (k) { return /^--cds-[A-Za-z0-9_-]+$/.test(k) && typeof vars[k] === "string"; });
-    themeKeys.forEach(function (k) { if (keys.indexOf(k) < 0) root.style.removeProperty(k); });
-    keys.forEach(function (k) { root.style.setProperty(k, vars[k]); });
-    themeKeys = keys;
-    [["--ny-host-bg", opaque(t.bg)], ["--ny-host-fg", String(t.fg || "")], ["--ny-host-font", String(t.font || "")]].forEach(function (p) {
-      if (p[1]) root.style.setProperty(p[0], p[1]); else root.style.removeProperty(p[0]);
-    });
-    root.style.colorScheme = t.scheme === "light" || t.scheme === "dark" ? t.scheme : "";
-    if (root.style.colorScheme) root.setAttribute("data-scheme", t.scheme); else root.removeAttribute("data-scheme");
-  }
 
   function row(it) {
     var b = el("button", "row"), tile = el("span", "tile " + tone(it.kind)), text = el("span", "text"), l1 = el("span", "line"), l2 = el("span", "line sub"), why = el("span", "cut");
@@ -283,7 +268,6 @@
   $("text").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $("reply").requestSubmit(); }
   });
-  $("close").addEventListener("click", function () { api.hide(); });
   document.addEventListener("keydown", function (ev) {
     if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     if (ev.key === "Escape") { ev.preventDefault(); api.hide(); return; }
@@ -296,10 +280,7 @@
   function setItems(list) { items = Array.isArray(list) ? list : []; loaded = true; renderList(); if (current && selected) { current.item = items.filter(function (i) { return i.id === selected; })[0] || null; renderHead(current); } }
   api.onList(function (m) { if (m && typeof m === "object") setItems(m.items); });
   api.onDetail(function (d) { if (d && d.ok && d.id === selected) render(d, false); });
-  api.onTheme(applyTheme);
-  api.onCover(function (full) { $("close").hidden = !full; });
-  call(api.theme).then(function (r) { if (r.ok) applyTheme(r.theme); });
-  call(api.cover).then(function (r) { if (r.ok) $("close").hidden = !r.full; });
+  window.__cdbPageShell(api);
   renderList();
   call(api.list).then(function (r) { if (r.ok) setItems(r.items); else { loaded = true; renderList(); } });
   setInterval(renderList, 60000);

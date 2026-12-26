@@ -169,7 +169,7 @@
     attrs = new MutationObserver(onResize);
     for (var n = side, i = 0; n && n.nodeType === 1 && n !== document.documentElement && i < 4; n = n.parentNode, i++) attrs.observe(n, { attributes: true, attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden", "data-state"] });
   }
-  function onMotion(ev) { var side = sidebar(); if (side && side.contains(ev.target)) onResize(); }
+  function onMotion(ev) { if (!active) return; var side = sidebar(); if (side && side.contains(ev.target)) onResize(); }
 
   function dropRows() { document.querySelectorAll("[" + ATTR + "]").forEach(function (n) { n.remove(); }); }
   function scan() {

@@ -38,21 +38,15 @@
     if (now - pref.at > PREF_TTL_MS) { try { pref.on = store.prefRead().enabled === true; } catch (e) { pref.on = false; } pref.at = now; }
     return pref.on;
   }
-  var ROW_CSS = '[data-testid="sidebar"] [data-cdb-jira-row].cdb-jira-row-active,[data-testid="sidebar"] [data-cdb-jira-row]:not([data-row]) .cdb-jira-row-active{background:var(--df-selected,var(--cds-fill-ghost-selected,var(--cds-fill-ghost-hover,rgba(127,127,127,.14))));color:var(--cds-text-primary,currentColor)}' +
-    'html[data-cdb-jira-open] [data-testid="sidebar"] :is([data-selected],[aria-current="page"]):not([data-cdb-jira-row]):not([data-cdb-jira-row] *):not(:hover){background-color:transparent!important;background-image:none!important;box-shadow:none!important;border-color:transparent!important}' +
-    'html[data-cdb-jira-open] [data-testid="sidebar"] .hit-row[data-selected]:not([data-cdb-jira-row]):not([data-cdb-jira-row] *)::after{display:none!important}' +
-    'html[data-cdb-jira-open] .dframe-content-inner,html[data-cdb-jira-open] .dframe-content-inner *{visibility:hidden!important}';
+  var ROW_CSS = '[data-testid="sidebar"] [data-cdb-jira-row].cdb-jira-row-active,[data-testid="sidebar"] [data-cdb-jira-row]:not([data-row]) .cdb-jira-row-active{background:var(--df-selected,var(--cds-fill-ghost-selected,var(--cds-fill-ghost-hover,rgba(127,127,127,.14))));color:var(--cds-text-primary,currentColor)}';
   var host = globalThis.__cdbOverlayHostFactory({ electron: _e, fs: _fs, path: _path, crypto: _crypto, userData: userData, sources: SOURCES, log: log, enabled: enabled,
-    channel: "cdb-jira", dir: "cdb-jira-tracker", file: "tracker.html", name: "Jira", webGlobal: "__cdbJiraWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, openAttr: "data-cdb-jira-open",
+    channel: "cdb-jira", dir: "cdb-jira-tracker", file: "tracker.html", name: "Jira", webGlobal: "__cdbJiraWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, rowAttr: "data-cdb-jira-row", openAttr: "data-cdb-jira-open",
     zoomKeyHook: "__cdbJiraLightboxKey", shortcutKey: "j", offMessage: "The Jira tracker is switched off." });
   var view = host.view;
   var sender = globalThis.__cdbJiraSendFactory({ store: store, client: client, adf: adf, prompt: prompt, fs: _fs, dialog: _e.dialog, log: log,
     window: function () { return view.hostWindow(); }, enabled: enabled,
     gitWorkTree: function (folder) { return globalThis.__cdbJiraIsGitWorkTree(_cp.execFile, folder); },
-    getManager: function () {
-      var get = globalThis.__cdbCodeSessions;
-      return typeof get === "function" ? Promise.resolve().then(get).catch(function () { return null; }) : Promise.resolve(null);
-    },
+    getManager: host.codeSessions,
     closeTracker: function () { view.close("sent"); }, navigate: host.navigate, notify: notify });
 
   function notify(text) {

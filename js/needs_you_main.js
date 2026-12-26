@@ -34,26 +34,18 @@
   }
 
   var ROW_CSS = '[data-testid="sidebar"] [data-cdb-needs-you-row] .cdb-needs-you-row-active,[data-testid="sidebar"] [data-cdb-needs-you-row].cdb-needs-you-row-active{background:var(--df-selected,var(--cds-fill-ghost-selected,var(--cds-fill-ghost-hover,rgba(127,127,127,.14))));color:var(--cds-text-primary,currentColor)}' +
-    '[data-cdb-needs-you-badge]{margin-left:auto;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--cds-fill-warning,#e5a00d);color:#1f1300;font-size:11px;font-weight:600;line-height:18px;text-align:center}' +
-    'html[data-cdb-needs-you-open] [data-testid="sidebar"] :is([data-selected],[aria-current="page"]):not([data-cdb-needs-you-row]):not([data-cdb-needs-you-row] *):not(:hover){background-color:transparent!important;background-image:none!important;box-shadow:none!important;border-color:transparent!important}' +
-    'html[data-cdb-needs-you-open] [data-testid="sidebar"] .hit-row[data-selected]:not([data-cdb-needs-you-row]):not([data-cdb-needs-you-row] *)::after{display:none!important}' +
-    'html[data-cdb-needs-you-open] .dframe-content-inner,html[data-cdb-needs-you-open] .dframe-content-inner *{visibility:hidden!important}';
+    '[data-cdb-needs-you-badge]{margin-left:auto;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--cds-fill-warning,#e5a00d);color:#1f1300;font-size:11px;font-weight:600;line-height:18px;text-align:center}';
   var host = globalThis.__cdbOverlayHostFactory({ electron: _e, fs: _fs, path: _path, crypto: _crypto, userData: userData, sources: SOURCES, log: log, enabled: enabled,
-    channel: "cdb-needs-you", dir: "cdb-needs-you", file: "inbox.html", name: "Needs you", webGlobal: "__cdbNeedsYouWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, openAttr: "data-cdb-needs-you-open",
+    channel: "cdb-needs-you", dir: "cdb-needs-you", file: "inbox.html", name: "Needs you", webGlobal: "__cdbNeedsYouWeb", webSrc: WEB_SRC, rowCss: ROW_CSS, rowAttr: "data-cdb-needs-you-row", openAttr: "data-cdb-needs-you-open",
     offMessage: "The Needs you inbox is switched off.",
     onOpen: function () { lastList = ""; readAll(); if (selected) detailSoon(); },
-    onInjected: function () { lastBadge = -1; readAll(); }, onRoute: noteSeen, onReady: function () { if (enabled()) start(false); else store.reset(); } });
+    onInjected: function () { lastBadge = -1; readAll(); }, onRoute: noteSeen, onCovered: function (on) { if (on) leaveSeen(); else noteSeen(); }, onReady: function () { if (enabled()) start(false); else store.reset(); } });
   var view = host.view;
-  globalThis.__cdbOverlayViewFactory.onCover(function (on) { if (on) leaveSeen(); else noteSeen(); });
 
   var manager = null, records = new Map(), asked = Object.create(null), running = false, retry = 0, reading = null;
-  var selected = "", pushTimer = 0, laterTimer = 0, detailTimer = 0, lastList = "", lastBadge = -1, lastSeenId = "";
+  var selected = "", pushTimer = 0, laterTimer = 0, detailTimer = 0, lastList = "", lastDetail = "", lastBadge = -1, lastSeenId = "";
 
-  function getManager() {
-    var get = globalThis.__cdbCodeSessions;
-    return typeof get === "function" ? Promise.resolve().then(get).catch(function () { return null; }) : Promise.resolve(null);
-  }
-  var answers = globalThis.__cdbNeedsYouAnswerFactory({ getManager: getManager, rules: rules, log: log, isRemote: function (id) { var r = records.get(id); return !r || r.remote; } });
+  var answers = globalThis.__cdbNeedsYouAnswerFactory({ getManager: host.codeSessions, rules: rules, log: log, isRemote: function (id) { var r = records.get(id); return !r || r.remote; } });
 
   function items() {
     var now = Date.now(), out = [];
@@ -73,41 +65,47 @@
       lastBadge = count;
       host.eachMainView(function (wc) { host.webCall(wc, "window.__cdbNeedsYouWeb&&window.__cdbNeedsYouWeb.badge(" + count + ")"); });
     }
-    var page = view.pageContents(), text = JSON.stringify(list);
-    if (page && view.isOpen() && text !== lastList) { lastList = text; try { page.send("cdb-needs-you:list", { items: list }); } catch (e) {} }
+    var page = view.isOpen() ? view.pageContents() : null, text = page ? JSON.stringify(list) : lastList;
+    if (text !== lastList) { lastList = text; try { page.send("cdb-needs-you:list", { items: list }); } catch (e) {} }
   }
 
+  function put(r, since) {
+    var old = records.get(r.id);
+    if (old) old.pending.forEach(function (p) { if (!r.pending.some(function (q) { return q.requestId === p.requestId; })) delete asked[p.requestId]; });
+    r.pending.forEach(function (p) { if (!asked[p.requestId]) asked[p.requestId] = since; });
+    records.set(r.id, r);
+  }
   function take(session) {
     if (!isObj(session) || typeof session.sessionId !== "string") return;
-    var live = answers.pendingNow(manager, session.sessionId);
-    var r = rules.slim(live ? Object.assign({}, session, { pendingToolPermissions: live }) : session), now = Date.now(), old = records.get(r.id);
-    if (old) old.pending.forEach(function (p) { if (!r.pending.some(function (q) { return q.requestId === p.requestId; })) delete asked[p.requestId]; });
-    r.pending.forEach(function (p) { if (!asked[p.requestId]) asked[p.requestId] = old ? now : r.edge || now; });
-    records.set(r.id, r);
+    var live = answers.pendingNow(manager, session.sessionId), now = Date.now();
+    var r = rules.slim(live ? Object.assign({}, session, { pendingToolPermissions: live }) : session);
+    put(r, records.has(r.id) ? now : r.edge || now);
   }
   function drop(id) { var r = records.get(id); if (r) r.pending.forEach(function (p) { delete asked[p.requestId]; }); records.delete(id); }
   function takePending(id) {
     var r = records.get(id), list = answers.pendingNow(manager, id);
     if (!r || !list) { readAll(); return; }
-    var next = Object.assign({}, r, { pending: rules.slim({ sessionId: id, isRunning: r.running, pendingToolPermissions: list }).pending });
-    next.pending.forEach(function (p) { if (!asked[p.requestId]) asked[p.requestId] = Date.now(); });
-    records.set(id, next);
+    put(Object.assign({}, r, { pending: rules.slimPending(list, r.running) }), Date.now());
   }
 
+  function see(id) {
+    var r = records.get(id);
+    if (r && store.marks(id).seen < Math.max(r.edge, r.errorAt)) store.see(id, Date.now());
+  }
   // Seen: the session is on screen in a focused window and no page of ours covers it.
   function noteSeen() {
     if (!running) return;
     var id = "";
-    if (!globalThis.__cdbOverlayViewFactory.anyOpen()) host.eachMainView(function (wc) {
+    if (!host.covered()) host.eachMainView(function (wc) {
       var h = view.hostOf(wc), m = null;
       try { m = h && h.win.isFocused() ? SESSION_ROUTE.exec(new URL(wc.getURL()).pathname) : null; } catch (e) {}
       if (m) try { id = decodeURIComponent(m[1]); } catch (e) {}
     });
     lastSeenId = id;
-    if (id && records.has(id)) { store.see(id, Date.now()); changed(); }
+    if (id) { see(id); changed(); }
   }
   // The window lost focus or a page of ours came up: the session on screen until now was seen until now.
-  function leaveSeen() { if (running && lastSeenId && records.has(lastSeenId)) store.see(lastSeenId, Date.now()); lastSeenId = ""; }
+  function leaveSeen() { if (running && lastSeenId) see(lastSeenId); lastSeenId = ""; }
 
   function onEvent(e) {
     if (!running || !isObj(e) || typeof e.sessionId !== "string") return;
@@ -136,7 +134,7 @@
   function readAll() {
     if (!running) return Promise.resolve(false);
     if (reading) return reading;
-    reading = getManager().then(function (mgr) {
+    reading = host.codeSessions().then(function (mgr) {
       if (!running) return false;
       if (!mgr || typeof mgr.on !== "function" || typeof mgr.getAllSessions !== "function") {
         if (++retry <= RETRIES) setTimeout(readAll, RETRY_MS).unref(); else if (retry === RETRIES + 1) log("session manager not available");
@@ -184,7 +182,7 @@
   function detail(id) {
     var rec = records.get(id);
     if (!rec) return Promise.resolve({ ok: false, error: "This session is no longer in the list." });
-    return getManager().then(function (mgr) {
+    return host.codeSessions().then(function (mgr) {
       var tail = mgr && typeof mgr.getTranscriptTail === "function" ? Promise.resolve(mgr.getTranscriptTail(id, TAIL)).catch(function () { return null; }) : Promise.resolve(null);
       return tail.then(function (t) {
         var r = records.get(id) || rec, list = rules.pendingOf(answers.pendingNow(mgr, id), r.running), e = list[0] || null;
@@ -199,12 +197,17 @@
     });
   }
   function detailSoon() {
-    if (detailTimer) return;
+    if (detailTimer || !view.isOpen()) return;
     detailTimer = setTimeout(function () {
       detailTimer = 0;
       var id = selected;
       if (!running || !id || !view.isOpen()) return;
-      detail(id).then(function (d) { var page = view.pageContents(); if (page && id === selected && d.ok) try { page.send("cdb-needs-you:detail", d); } catch (e) {} }, function () { log("detail failed"); });
+      detail(id).then(function (d) { 
+        var page = view.pageContents(), text = JSON.stringify(d);
+        if (!page || id !== selected || !d.ok || text === lastDetail) return;
+        lastDetail = text;
+        try { page.send("cdb-needs-you:detail", d); } catch (e) {}
+      }, function () { log("detail failed"); });
     }, DETAIL_MS);
   }
 
@@ -223,7 +226,7 @@
       var id = idOf(a);
       if (!id) return bad("session");
       selected = id;
-      return detail(id);
+      return detail(id).then(function (d) { if (id === selected) lastDetail = JSON.stringify(d); return d; });
     },
     "cdb-needs-you:answer": function (ev, a) { return idOf(a) ? answers.answer(a) : bad("session"); },
     "cdb-needs-you:reply": function (ev, a) { return idOf(a) ? answers.send(a.id, a.text) : bad("session"); },
@@ -239,7 +242,7 @@
     "cdb-needs-you:open-session": function (ev, a) {
       var id = idOf(a);
       if (!id) return bad("session");
-      return getManager().then(function (mgr) {
+      return host.codeSessions().then(function (mgr) {
         var route = "";
         try { route = mgr && typeof mgr.getSessionRoute === "function" ? String(mgr.getSessionRoute(id) || "") : ""; } catch (e) {}
         if (!/^\/[A-Za-z0-9]/.test(route) || !host.navigate(route)) { log("open session: no route"); return { ok: false, error: "The app could not open this session. Pick it in the sidebar." }; }

@@ -6,13 +6,14 @@
 # to sort after every consumer (add_feature_*) for the host to load before them; the consumers check that.
 # Anchors: baseline/JIRA_TRACKER_ANCHORS.md.
 
-import std/[os, strutils]
+import std/[json, os, strutils]
 import regex
 
 const
   VIEW_JS = staticRead("../../js/overlay_page_view.js")
   HOST_JS = staticRead("../../js/overlay_page_host.js")
-  CODE = VIEW_JS & HOST_JS
+  SHELL_JS = staticRead("../../js/overlay_page_shell.js")
+  SHELL_SLOT = "\"__CDB_OVERLAY_PAGE_SHELL__\""
   MARKER = "/*__CDB_OVERLAY_HOST__*/"
   SESSIONS = "globalThis.__cdbCodeSessions="
   ATTACHED = "globalThis.__cdbOnNativeViewAttached="
@@ -124,9 +125,11 @@ proc patchC(s: var string): bool =
 
 proc apply*(input: string): string =
   result = input
-  if CODE.count(MARKER) != 1 or CODE.findAll(endStateRe).len != 0:
+  if HOST_JS.count(SHELL_SLOT) != 1:
+    fail("js/overlay_page_host.js must carry " & SHELL_SLOT & " exactly once")
+  let code = VIEW_JS & HOST_JS.replace(SHELL_SLOT, escapeJson(SHELL_JS))
+  if code.count(MARKER) != 1 or code.findAll(endStateRe).len != 0:
     fail("the module lost its marker or contains a capture end-state shape")
-  let code = CODE
   var applied = 0
   let a = patchA(result, code)
   inc applied

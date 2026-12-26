@@ -2,8 +2,8 @@
   "use strict";
   if (typeof process === "undefined" || process.platform !== "linux") return;
   // One page of ours lies over claude.ai at a time: opening one closes the other.
-  var current = null, coverWatchers = [];
-  function setCurrent(v) { current = v; coverWatchers.forEach(function (f) { try { f(!!current); } catch (e) {} }); }
+  var current = null, coveredWatchers = [];
+  function setCurrent(v) { current = v; coveredWatchers.forEach(function (f) { try { f(!!current); } catch (e) {} }); }
   var SCRIPT_SLOT = "/*__CDB_PAGE_SCRIPT__*/";
   var HASH_SLOT = "__CDB_PAGE_SCRIPT_HASH__";
   var KEEP_FOCUS = ["upstream-view", "other-page"];
@@ -181,8 +181,9 @@
         harden(view.webContents);
         Promise.resolve(view.webContents.loadFile(a.html)).catch(function () {});
       }
-      if (current && current !== self) current.close("other-page");
+      var other = current;
       setCurrent(self);
+      if (other && other !== self) other.close("other-page");
       h.win.contentView.addChildView(view);
       watch(h);
       place(rect);
@@ -250,7 +251,7 @@
     return self;
   }
 
-  create.anyOpen = function () { return !!current; };
-  create.onCover = function (fn) { coverWatchers.push(fn); };
+  create.covered = function () { return !!current; };
+  create.onCovered = function (fn) { coveredWatchers.push(fn); };
   globalThis.__cdbOverlayViewFactory = create;
 })();

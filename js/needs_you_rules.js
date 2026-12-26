@@ -30,6 +30,7 @@
   }
   function askKind(e) { return e.toolName === "AskUserQuestion" ? "question" : e.toolName === "ExitPlanMode" ? "plan" : "permission"; }
 
+  function slimPending(list, running) { return pendingOf(list, running).map(function (e) { return { requestId: e.requestId, tool: text(e.toolName, 120), kind: askKind(e) }; }); }
   function slim(s) {
     var running = s.isRunning === true || s.turnRunning === true;
     return {
@@ -38,11 +39,10 @@
       error: s.error ? text(String(s.error), 300) : "", errorAt: Number(s.errorAt) || 0,
       edge: Number(s.lastTurnEdgeAt) || Number(s.lastActivityAt) || 0, started: s.neverStarted !== true && (Number(s.lastTurnEdgeAt) > 0 || Number(s.lastActivityAt) > 0),
       asks: !!s.standingAsk || (isObj(s.postTurnSummary) && (s.postTurnSummary.status_category === "blocked" || s.postTurnSummary.status_category === "need_input")),
-      note: isObj(s.postTurnSummary) ? text(s.postTurnSummary.needs_action || s.postTurnSummary.status_detail, 200) : "",
       remote: !!(s.sshConfig || s.remoteTarget || s.wslConfig || s.isCloudRun),
       auto: !!s.scheduledTaskId || !!(isObj(s.spawnedFrom) && s.spawnedFrom.sideSession) || s.agentDispatched === true,
       prompt: PROMPTS.some(function (k) { return !!s[k]; }),
-      pending: pendingOf(s.pendingToolPermissions, running).map(function (e) { return { requestId: e.requestId, tool: text(e.toolName, 120), kind: askKind(e) }; })
+      pending: slimPending(s.pendingToolPermissions, running)
     };
   }
 
@@ -117,7 +117,7 @@
     if (kind === "question") {
       var qs = isObj(e.input) && Array.isArray(e.input.questions) ? e.input.questions.filter(isObj).slice(0, 8) : [];
       out.questions = qs.map(function (q) {
-        return { question: visible(text(q.question, 4000)), header: label(text(q.header, 80)), multi: q.multiSelect === true,
+        return { question: visible(text(q.question, 4000)), multi: q.multiSelect === true,
           options: (Array.isArray(q.options) ? q.options : []).filter(isObj).slice(0, 20).map(function (o) { return { label: label(text(o.label, 500)), help: visible(text(o.description, 2000)) }; }) };
       });
       out.canAnswer = !remote && questionRule(e, cardOnly);
@@ -133,5 +133,5 @@
     return out;
   }
 
-  globalThis.__cdbNeedsYouRules = { slim: slim, itemOf: itemOf, pendingOf: pendingOf, askKind: askKind, allowRule: allowRule, questionRule: questionRule, askView: askView, visible: visible, label: label, isWaiting: function (k) { return WAITING.indexOf(k) >= 0; } };
+  globalThis.__cdbNeedsYouRules = { slim: slim, itemOf: itemOf, pendingOf: pendingOf, askKind: askKind, allowRule: allowRule, questionRule: questionRule, askView: askView, visible: visible, label: label, slimPending: slimPending };
 })();

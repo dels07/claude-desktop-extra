@@ -141,6 +141,9 @@ try {
     assert.equal(lists.length, 1); assert.equal(lists[0][1].items.length, 2); assert.equal(w.badge(), 2);
     assert.equal(w.page.sent.filter((s) => s[0] === "cdb-needs-you:detail").length, 0);
     w.mgr.emit("event", { type: "message", sessionId: "a", message: { type: "assistant" } }); w.mgr.emit("event", { type: "message", sessionId: "a", message: { type: "assistant" } });
+    await sleep(500); assert.equal(w.page.sent.filter((s) => s[0] === "cdb-needs-you:detail").length, 0, "nothing new to show, nothing sent");
+    w.mgr.transcript = { messages: [{ type: "user", message: { content: "more" } }], hasMore: false };
+    w.mgr.emit("event", { type: "message", sessionId: "a", message: { type: "assistant" } }); w.mgr.emit("event", { type: "message", sessionId: "a", message: { type: "assistant" } });
     await sleep(500); assert.equal(w.page.sent.filter((s) => s[0] === "cdb-needs-you:detail").length, 1, "messages of the selected session, bundled");
     w.mgr.emit("event", { type: "deleted", sessionId: "b" }); await sleep(300); assert.equal(w.badge(), 1);
   });
@@ -183,11 +186,13 @@ try {
     assert.equal((await w.call("cdb-needs-you:open-external", w.page, { url: "https://a.test/x" })).ok, true); assert.deepEqual(w.opened, ["https://a.test/x"]);
   });
   await test("one page at a time: opening Jira closes the inbox and the reverse, and each row turns inactive (criterion 10)", async () => {
-    const w = world("both", { state: OLD }); await w.open(); const inbox = w.views[0];
+    const w = world("both", { state: OLD, sessions: [sess("s")] }); w.show("other"); await w.open(); w.claude.url = "https://claude.ai/epitaxy/s"; const inbox = w.views[0];
+    assert.deepEqual(await w.kinds(), { s: "finished" });
     assert.equal((await w.call("cdb-jira:open", w.claude, RECT)).ok, true); const jira = w.views[1];
     assert.deepEqual([inbox.visible, jira.visible], [false, true]); assert.ok(w.claude.js.some((j) => j.includes("__cdbNeedsYouWeb.setActive(false)")));
     assert.equal((await w.call("cdb-needs-you:open", w.claude, RECT)).ok, true);
     assert.deepEqual([inbox.visible, jira.visible], [true, false]); assert.ok(w.claude.js.some((j) => j.includes("__cdbJiraWeb.setActive(false)"))); assert.equal(w.views.length, 2);
+    assert.deepEqual(await w.kinds(), { s: "finished" }, "going from page to page shows no session in between");
   });
 
   const BIN = path.join(ROOT, "patches/community/add_feature_needs_you"), CORE = path.join(ROOT, "patches/core/add_session_page_captures");

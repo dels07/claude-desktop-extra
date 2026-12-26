@@ -1,6 +1,6 @@
 # Needs you inbox anchors (upstream 20.3155.1)
 
-`patches/community/add_feature_needs_you.nim`, `patches/core/add_session_page_captures.nim` and `js/needs_you_*.js` depend on the facts below. Minified names and chunk names apply to 20.3155.1. The build fails when one of the names in the patch's `USED` list is gone; everything else on this page needs a look after an upstream update.
+`patches/community/add_feature_needs_you.nim`, `patches/core/add_session_page_captures.nim` and `js/overlay_page_*.js` and `js/needs_you_*.js` depend on the facts below. Minified names and chunk names apply to 20.3155.1. The build fails when one of the names in the patch's `USED` list is gone; everything else on this page needs a look after an upstream update.
 
 ## Build-time anchors
 

@@ -2,6 +2,7 @@
   "use strict";
   if (typeof process === "undefined" || process.platform !== "linux") return;
   var SETUP_3P = /^app:\/\/localhost\/setup-desktop-3p(?:[\/?#]|$)/i;
+  var PAGE_SHELL = "__CDB_OVERLAY_PAGE_SHELL__";
   var INJECT_TRIES = 10, THEME_POLL_MS = 1000;
   var THEME_BAD = /url\(|expression\(|[;{}\\<>]/i, THEME_NAME = /^--cds-[A-Za-z0-9_-]{1,120}$/, THEME_MAX_NAMES = 2000, THEME_MAX_BYTES = 131072;
 
@@ -10,6 +11,13 @@
   function routeOf(url) { try { var u = new URL(String(url)); return u.pathname + u.search + u.hash; } catch (e) { return ""; } }
   function inSettings(url) { try { return /^\/settings(\/|$)/.test(new URL(String(url)).pathname); } catch (e) { return false; } }
   function themeValue(v) { return typeof v === "string" && v.length <= 200 && !THEME_BAD.test(v) ? v : null; }
+
+  function coverCss(row, open) {
+    var other = ":not([" + row + "]):not([" + row + "] *)", side = "html[" + open + '] [data-testid="sidebar"] ';
+    return side + ':is([data-selected],[aria-current="page"])' + other + ":not(:hover){background-color:transparent!important;background-image:none!important;box-shadow:none!important;border-color:transparent!important}" +
+      side + ".hit-row[data-selected]" + other + "::after{display:none!important}" +
+      "html[" + open + "] .dframe-content-inner,html[" + open + "] .dframe-content-inner *{visibility:hidden!important}";
+  }
 
   // The main-process half every page of ours over the content area shares: who may call which channel, the
   // sidebar script and its CSS, the app theme, the shortcut, and when the page closes.
@@ -22,10 +30,11 @@
       "var df=document.querySelector('.dframe-root'),ci=document.querySelector('.dframe-content-inner');" +
       "var st=!!(ci&&d.hasAttribute('" + opts.openAttr + "')&&((df&&df.hasAttribute('data-engine-backdrop-on'))||/^(transparent|rgba\\([^)]*,\\s*0\\))$/i.test(b.backgroundColor||'')));" +
       "return{vars:v,scheme:c.colorScheme||'',font:b.fontFamily||'',bg:b.backgroundColor||'',fg:b.color||'',seeThrough:st};})()";
-    var view = globalThis.__cdbOverlayViewFactory({ electron: _e, fs: opts.fs, path: opts.path, crypto: opts.crypto, userData: opts.userData, sources: opts.sources, log: log,
+    var view = globalThis.__cdbOverlayViewFactory({ electron: _e, fs: opts.fs, path: opts.path, crypto: opts.crypto, userData: opts.userData, sources: Object.assign({}, opts.sources, { scripts: [PAGE_SHELL].concat(opts.sources.scripts) }), log: log,
       dir: opts.dir, file: opts.file, name: opts.name, channel: ch, zoomKeyHook: opts.zoomKeyHook,
       onFocus: pushTheme, onKey: onKey, remeasure: function (wc) { return webCall(wc, web + "?" + web + ".rect():null"); },
-      onHidden: function (reason) { webCall(view.claudeContents(), web + "&&" + web + ".setActive(false)"); if (opts.onHidden) opts.onHidden(reason); } });
+      onHidden: function () { webCall(view.claudeContents(), web + "&&" + web + ".setActive(false)"); } });
+    if (opts.onCovered) globalThis.__cdbOverlayViewFactory.onCovered(opts.onCovered);
 
     function webCall(wc, code) {
       try { if (wc && !wc.isDestroyed()) return wc.executeJavaScript(code).catch(function () { return null; }); } catch (e) {}
@@ -84,6 +93,10 @@
       }, THEME_POLL_MS);
     }
 
+    function codeSessions() {
+      var get = globalThis.__cdbCodeSessions;
+      return typeof get === "function" ? Promise.resolve().then(get).catch(function () { return null; }) : Promise.resolve(null);
+    }
     function dispatcher(wc) {
       var nav = globalThis.__cdbNavigation, d = null;
       try { d = nav && wc && typeof nav.getDispatcher === "function" ? nav.getDispatcher(wc) : null; } catch (e) { d = null; }
@@ -126,7 +139,7 @@
     }
     function injectRow(wc) {
       dropRowCss(wc);
-      try { var p = Promise.resolve(wc.insertCSS(opts.rowCss)); p.catch(function () {}); rowCss.set(wc, p); } catch (e) {}
+      try { var p = Promise.resolve(wc.insertCSS(opts.rowCss + coverCss(opts.rowAttr, opts.openAttr))); p.catch(function () {}); rowCss.set(wc, p); } catch (e) {}
       webCall(wc, opts.webSrc).then(function () { if (opts.onInjected) opts.onInjected(wc); });
     }
     function injectWhenAttached(wc, tries) {
@@ -221,7 +234,7 @@
       }, function () {});
     }
 
-    return { view: view, install: install, applySwitch: applySwitch, navigate: navigate, webCall: webCall, eachMainView: eachMainView };
+    return { view: view, install: install, applySwitch: applySwitch, navigate: navigate, webCall: webCall, eachMainView: eachMainView, codeSessions: codeSessions, covered: globalThis.__cdbOverlayViewFactory.covered };
   }
 
   globalThis.__cdbOverlayHostFactory = create;

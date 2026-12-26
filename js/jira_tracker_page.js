@@ -22,7 +22,7 @@
     other: "M8 3a5 5 0 1 1 0 10A5 5 0 0 1 8 3z"
   };
   var st = { source: "assigned", lastTab: "assigned", project: "", projects: [], jql: "", queries: [], records: [], next: "", loadedAt: 0, loading: false, detail: "", pending: {}, view: "list", sort: "updated", sortChosen: false, jqlMode: false, detailsOpen: true, detailsOpenStacked: false, blobs: [], statusColumns: {}, expanded: {}, childCache: {}, boards: {}, notice: "", noticeShown: false };
-  var menu = null, menuOwner = null, themeKeys = [];
+  var menu = null, menuOwner = null;
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -134,22 +134,6 @@
     var sel = m.querySelector('button[aria-selected="true"]:not([disabled])') || menuButtons()[0];
     if (sel) sel.focus();
   }
-  function opaque(c) { var s = String(c || "").trim(); return /^(transparent|rgba\([^)]*,\s*0\))$/i.test(s) ? "" : s; }
-  function applyTheme(t) {
-    if (!t || typeof t !== "object") return;
-    var root = document.documentElement, vars = t.vars && typeof t.vars === "object" ? t.vars : {};
-    var keys = Object.keys(vars).filter(function (k) { return /^--cds-[A-Za-z0-9_-]+$/.test(k) && typeof vars[k] === "string"; });
-    themeKeys.forEach(function (k) { if (keys.indexOf(k) < 0) root.style.removeProperty(k); });
-    keys.forEach(function (k) { root.style.setProperty(k, vars[k]); });
-    themeKeys = keys;
-    [["--jira-host-bg", opaque(t.bg)], ["--jira-host-fg", String(t.fg || "")], ["--jira-host-font", String(t.font || "")]].forEach(function (p) {
-      if (p[1]) root.style.setProperty(p[0], p[1]); else root.style.removeProperty(p[0]);
-    });
-    root.style.colorScheme = /^(light|dark|light dark|dark light|normal)$/.test(String(t.scheme || "")) ? t.scheme : "";
-    if (t.scheme === "light" || t.scheme === "dark") root.setAttribute("data-scheme", t.scheme); else root.removeAttribute("data-scheme");
-    if (t.seeThrough === true) root.setAttribute("data-see-through", "1"); else root.removeAttribute("data-see-through");
-  }
-
   function resultsCol() {
     var box = $("results");
     clear(box);
@@ -1357,12 +1341,7 @@
     if (!a || a === document.body) $("jql").focus();
     if (st.loadedAt && Date.now() - st.loadedAt > STALE_MS) load(false);
   });
-  function setCover(full) { $("close").hidden = full !== true; }
-  $("close").addEventListener("click", function () { api.hide(); });
-  if (typeof api.onCover === "function") api.onCover(setCover);
-  if (typeof api.cover === "function") api.cover().then(function (r) { if (r && r.ok) setCover(r.full); }, function () {});
-  if (typeof api.onTheme === "function") api.onTheme(applyTheme);
-  if (typeof api.theme === "function") api.theme().then(function (r) { if (r && r.ok) applyTheme(r.theme); }, function () {});
+  window.__cdbPageShell(api);
   $("jql").focus();
   init();
 })();

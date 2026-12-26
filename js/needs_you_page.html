@@ -9,8 +9,8 @@
 @media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) { --fb-bg: #1f1e1d; --fb-fg: #ececec; --fb-muted: #a8a6a3; --fb-accent: #8fb5ff; --fb-bad: #ff8f80; --fb-ok: #8fd19e; --fb-wait: #f0b94f; } }
 :root[data-scheme="dark"] { --fb-bg: #1f1e1d; --fb-fg: #ececec; --fb-muted: #a8a6a3; --fb-accent: #8fb5ff; --fb-bad: #ff8f80; --fb-ok: #8fd19e; --fb-wait: #f0b94f; }
 :root {
-  --bg: var(--ny-host-bg, var(--cds-page-bg, var(--fb-bg)));
-  --fg: var(--ny-host-fg, var(--cds-text-primary, var(--fb-fg)));
+  --bg: var(--page-host-bg, var(--cds-page-bg, var(--fb-bg)));
+  --fg: var(--page-host-fg, var(--cds-text-primary, var(--fb-fg)));
   --muted: color-mix(in srgb, var(--fg) 68%, var(--bg));
   --line: var(--cds-border, var(--fb-line));
   --hover: var(--cds-fill-ghost-hover, var(--fb-hover));
@@ -21,7 +21,7 @@
   --bad: color-mix(in srgb, var(--cds-text-danger, var(--fb-bad)) 70%, var(--fg));
   --ok: color-mix(in srgb, var(--cds-text-success, var(--fb-ok)) 65%, var(--fg));
   --wait: color-mix(in srgb, var(--cds-text-warning, var(--fb-wait)) 65%, var(--fg));
-  font: 14px/20px var(--ny-host-font, system-ui, sans-serif);
+  font: 14px/20px var(--page-host-font, system-ui, sans-serif);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
@@ -93,6 +93,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 #reply:focus-within { box-shadow: var(--cds-focus-shadow, 0 0 0 2px var(--accent)); }
 .note { color: var(--muted); font-size: 13px; }
 @media (max-width: 719px) { main { flex-direction: column; } #list { flex: 0 1 40%; min-width: 0; } #pane { flex: 1 1 60%; min-height: 0; border-left: 0; border-top: 1px solid var(--line); } }
+:root[data-see-through="1"], :root[data-see-through="1"] body, :root[data-see-through="1"] header { background: transparent; }
 </style>
 </head>
 <body>

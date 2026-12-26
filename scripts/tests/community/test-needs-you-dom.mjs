@@ -86,8 +86,8 @@ const pageProbe = `
   all(".row").filter(function (r) { return r.getAttribute("data-id") === "e"; })[0].click(); await wait(450); ok(/API Error: 400/.test($("#ask").textContent), "the error is shown"); btn("Continue").click(); await wait(10); ok(named("resume").length === 1, "Continue asks to resume");
   btn("Mark as read").click(); await wait(10); ok(named("read")[0].join() === "read,e,stopped:1" && $("#foot").hidden, "Mark as read closes the pane");
   all(".row").filter(function (r) { return r.getAttribute("data-id") === "f"; })[0].click(); await wait(20); ok($("#reply").hidden && /cannot be read/.test($("#talk").textContent), "a session that cannot be answered shows no reply box");
-  onCover(true); ok(!$("#close").hidden, "full cover shows Close"); onTheme({ vars: { "--cds-page-bg": "#123456", "evil": "x" }, scheme: "dark", bg: "rgb(1, 2, 3)", fg: "rgb(250, 250, 250)", font: "serif" });
-  ok(getComputedStyle(document.body).backgroundColor === "rgb(1, 2, 3)" && document.documentElement.getAttribute("data-scheme") === "dark", "the app theme applies");
+  onCover(true); ok(!$("#close").hidden, "full cover shows Close"); onTheme({ vars: { "--cds-page-bg": "#123456", "evil": "x" }, seeThrough: false, scheme: "dark", bg: "rgb(1, 2, 3)", fg: "rgb(250, 250, 250)", font: "serif" });
+  ok(getComputedStyle(document.body).backgroundColor === "rgb(1, 2, 3)" && document.documentElement.getAttribute("data-scheme") === "dark", "the app theme applies"); onTheme({ vars: {}, scheme: "dark", bg: "rgb(1, 2, 3)", seeThrough: true }); ok(getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)", "a backdrop theme shows through");
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(5); ok(named("hide").length === 1, "Escape closes the page");
   onList({ items: [] }); ok(/Nothing needs you/.test($("#list").textContent), "empty state");
   } catch (e) { out.push("FAIL " + e.stack); }
@@ -123,7 +123,7 @@ const SIDEBAR = `<aside data-code-list style="position:absolute;left:0;top:0;wid
 
 try {
   const script = (s) => `<script>${s}</script>`;
-  const page = read("needs_you_page.html").replace(/<meta http-equiv[^>]*>/, "").replace("<script>/*__CDB_PAGE_SCRIPT__*/</script>", () => script(PRELUDE + pageTest) + script(read("needs_you_page.js")) + script(pageProbe));
+  const page = read("needs_you_page.html").replace(/<meta http-equiv[^>]*>/, "").replace("<script>/*__CDB_PAGE_SCRIPT__*/</script>", () => script(PRELUDE + pageTest) + script(read("overlay_page_shell.js") + "\n" + read("needs_you_page.js")) + script(pageProbe));
   const row = "<!doctype html><html><body>" + SIDEBAR + script(PRELUDE + rowTest) + script(read("needs_you_web_page.js")) + script(rowProbe) + "</body></html>";
   let n = 0, failed = 0;
   for (const [name, html] of [["page", page], ["row", row]]) {
